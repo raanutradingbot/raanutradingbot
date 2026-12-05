@@ -1,21 +1,88 @@
 # Deploying
 
-## Server, dashboard, API — already automatic
+## Server, dashboard, API — Oracle Cloud, via the PrakashAnalyser stack
 
-`git push` to `main` → Railway builds and deploys. Nothing else to do.
+**Railway is gone.** `raanu.up.railway.app` returns "Application not found".
+Everything now runs on the Oracle Always Free box that already hosts
+PrakashAnalyser, in that project's `docker compose` stack behind its Caddy.
 
-That covers `server.py`, every strategy and engine module, `RaanuTradingBot.html`,
-`sw.js` and the manifest. If you changed only those, pushing **is** the deploy.
+| | |
+|---|---|
+| Host | `92.5.14.100` (= `prakashanalyser.duckdns.org`) |
+| SSH | `ssh -i ~/.ssh/oracle-prakash.key ubuntu@92.5.14.100` — user is **`ubuntu`**, not `opc` |
+| Stack | `docker compose` + Caddy, owned by the **prakashanalyser** repo |
+| Image | this repo's `Dockerfile` |
+
+⚠️ **It needs its OWN SUBDOMAIN, not a path.** The dashboard sets
+`const API = location.origin` and loads its assets from absolute roots
+(`/icons/...`, `/manifest.webmanifest`). Behind `/calls` every asset and every
+API call would 404. Point a second DuckDNS name at the same IP.
+
+### One-time setup on the box
+
+Clone this repo **next to** the analyser so compose can use it as a build
+context, and give it the `.env`:
+
+```bash
+cd ~ && git clone https://github.com/raanutradingbot/raanutradingbot.git
+cd raanutradingbot && cp /path/to/your/.env .env    # never in git
+```
+
+Then in the **prakashanalyser** repo, add the service to
+`docker-compose.yml`:
+
+```yaml
+  raanu:
+    build: ../raanutradingbot
+    restart: unless-stopped
+    expose:
+      - "8000"
+    env_file:
+      - ../raanutradingbot/.env
+    environment:
+      - PORT=8000
+      - DATA_DIR=/data
+    volumes:
+      - raanu_data:/data        # add `raanu_data:` under the top-level `volumes:`
+```
+
+and the route to its `Caddyfile`, leaving the existing block untouched:
+
+```
+raanubot.duckdns.org {
+	reverse_proxy raanu:8000
+}
+```
+
+Caddy requests the certificate itself on first start, provided the DNS name
+already points at the box.
+
+### Deploying a change
+
+```bash
+ssh -i ~/.ssh/oracle-prakash.key ubuntu@92.5.14.100
+cd ~/raanutradingbot && git pull
+cd ~/prakashanalyser && docker compose up -d --build raanu
+```
 
 Check it landed:
 
 ```bash
-curl -s https://raanu.up.railway.app/api/health | python3 -m json.tool
+curl -s https://raanubot.duckdns.org/api/health \
+  -H "Authorization: Bearer $API_READ_TOKEN" | python3 -m json.tool
 ```
 
-Give it 2–4 minutes. `state.persistent` must be `true` and `state.data_dir`
-must read `/data` — if it says `/tmp`, the volume did not mount and the trade
-log will be wiped on the next redeploy.
+`state.persistent` must be `true` and `state.data_dir` must read `/data`. If
+it says `/tmp` the volume did not mount, and the trade log is wiped on every
+redeploy — which re-arms the weekly trade limit, resets `kelly.py`'s 30-trade
+sample, and makes every closed trade report as `s1`.
+
+### Verified locally
+
+The image builds and runs: container healthy, `/`, `/api/health` and
+`/api/recommendations` all 200, `data_dir=/data`, `persistent=true`, and the
+caches land on the mounted volume. What is **not** verified is the box itself
+— no one has run this on Oracle yet.
 
 ## Android app — one command
 
