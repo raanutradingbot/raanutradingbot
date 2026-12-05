@@ -723,6 +723,8 @@ details .inner{padding:0 18px 16px}
 
     <div class="callbar">
       <button class="btn" id="callRefresh">Refresh now</button>
+      <span class="chip on" data-uni="ndx100">Nasdaq-100</span>
+      <span class="chip" data-uni="all">Curated 472</span>
       <span class="fresh" id="callFresh"><span class="dot busy"></span>Loading…</span>
       <span style="flex:1"></span>
       <span class="chip mut" id="callBench">—</span>
@@ -1594,6 +1596,12 @@ async function renderOutcomes(){
    not rank, showing all of them sorted by score would dress an ordering the
    evidence contradicts as a priority list. */
 const CALL_CAP = 12;
+// Nasdaq-100 by default. It is ~1/5 the tickers, so a cold scan is ~7s rather
+// than ~35s, and it is the universe actually being watched. The curated 472 is
+// still one click away because every backtest figure in CLAUDE.md was measured
+// on it — the two are not interchangeable as evidence.
+const UNI_KEY = 'raanu.callsUniverse';
+let callUni = localStorage.getItem(UNI_KEY) || 'ndx100';
 let callTimer = null, callBusy = false;
 
 function callRow(r, side){
@@ -1640,6 +1648,15 @@ function paintCalls(d){
   el('callBench').textContent = b==null ? 'SPY 3M unavailable'
     : `SPY 3M ${b>=0?'+':''}${b}%` + (b<0 ? ' — market itself is falling' : '');
 
+  // Reflect the universe the SERVER actually scanned, not what we asked for —
+  // an unknown key falls back to ndx100 server-side, and the chips must not
+  // claim otherwise.
+  if(d.universe_key && d.universe_key !== callUni){
+    callUni = d.universe_key; localStorage.setItem(UNI_KEY, callUni);
+  }
+  document.querySelectorAll('#p-calls [data-uni]').forEach(c =>
+    c.classList.toggle('on', c.dataset.uni === callUni));
+
   const age = d.age_sec, ttl = d.ttl_sec || 900;
   const when = d.scanned_at ? new Date(d.scanned_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) : '—';
   const st = d.rebuilding ? 'busy' : (age!=null && age>ttl ? 'stale' : '');
@@ -1652,9 +1669,10 @@ function paintCalls(d){
 async function renderCalls(force){
   if(callBusy) return;
   callBusy = true;
-  if(force){ el('callFresh').innerHTML = '<span class="dot busy"></span>Rescanning 472 tickers…'; }
+  if(force){ el('callFresh').innerHTML = '<span class="dot busy"></span>Rescanning…'; }
   try{
-    const d = await j('/api/recommendations' + (force ? '?refresh=true' : ''));
+    const d = await j('/api/recommendations?universe=' + encodeURIComponent(callUni)
+                      + (force ? '&refresh=true' : ''));
     if(d) paintCalls(d);
     else el('callFresh').innerHTML = '<span class="dot stale"></span>Could not load';
   } finally { callBusy = false; }
@@ -1668,6 +1686,19 @@ function callsPoll(on){
 }
 
 el('callRefresh').onclick = () => renderCalls(true);
+
+document.querySelectorAll('#p-calls [data-uni]').forEach(chip => {
+  chip.onclick = () => {
+    if(chip.dataset.uni === callUni) return;
+    callUni = chip.dataset.uni;
+    localStorage.setItem(UNI_KEY, callUni);
+    document.querySelectorAll('#p-calls [data-uni]').forEach(c =>
+      c.classList.toggle('on', c === chip));
+    // Each universe has its own server-side cache, so switching back is
+    // instant rather than a rescan.
+    renderCalls(false);
+  };
+});
 
 el('scanBtn').onclick = () => {
   const btn=el('scanBtn'), body=el('sig'), prog=el('prog'), bar=prog.querySelector('i');

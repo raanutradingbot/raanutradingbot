@@ -48,4 +48,4 @@ tools/__pycache__/
 # User-Agent, i.e. a real name and email) — runtime, and personal, so never committed.
 .claude/skills/
 trader/
-recommendations.json
+recommendations_*.json

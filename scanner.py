@@ -267,6 +267,50 @@ def reset_universe_cache():
 
 
 # ── Test universe for force/dry-run scans ────────────────────────────────────
+# ---------- NASDAQ-100 ----------
+# Index constituents as published on 22 Oct 2026: 101 securities, 100 companies
+# (Alphabet is in twice — GOOGL class A and GOOG class C).
+#
+# ⚠️ This is a HARDCODED SNAPSHOT and it goes stale. Nasdaq recalculates the
+# index annually after the close on the third Friday of December, and replaces
+# names intra-year on takeovers and delistings. Re-check it after each December
+# reconstitution; a dropped name simply stops being scanned, but a name that
+# was acquired will fail its yfinance download on every scan and quietly add
+# seconds to each one.
+#
+# Deliberately NOT a replacement for FALLBACK_UNIVERSE. The auto-trader still
+# scans the full curated 472, because every backtest number in CLAUDE.md was
+# measured on that universe — scoring the bot against a different one would
+# make those figures describe something the bot no longer does.
+NDX100 = [
+    "ADBE", "AMD", "ABNB", "ALNY", "GOOGL", "GOOG", "AMZN", "AEP", "AMGN", "ADI",
+    "AAPL", "AMAT", "APP", "ARM", "ASML", "ALAB", "ADSK", "ADP", "AXON", "BKR",
+    "BKNG", "AVGO", "CDNS", "CTAS", "CSCO", "CCEP", "CMCSA", "CEG", "CPRT", "CRWV",
+    "COST", "CRWD", "CSX", "DDOG", "DXCM", "FANG", "DASH", "EXC", "FAST", "FER",
+    "FTNT", "GEHC", "GILD", "HONA", "HON", "IDXX", "INTC", "INTU", "ISRG", "KDP",
+    "KLAC", "LRCX", "LIN", "LITE", "MAR", "MRVL", "MELI", "META", "MCHP", "MU",
+    "MSFT", "MSTR", "MRNA", "MDLZ", "MPWR", "MNST", "NBIS", "NFLX", "NVDA", "NXPI",
+    "ORLY", "ODFL", "PCAR", "PLTR", "PANW", "PAYX", "PYPL", "PDD", "PEP", "QCOM",
+    "REGN", "RKLB", "ROP", "ROST", "SNDK", "STX", "SHOP", "SPCX", "SBUX", "SNPS",
+    "TMUS", "TTWO", "TER", "TSLA", "TXN", "TRI", "VRTX", "WMT", "WDC", "WDAY",
+    "XEL",
+]
+
+# Universes the recommendations screen can run against, by key.
+UNIVERSES = {
+    "ndx100": ("Nasdaq-100", NDX100),
+    "all":    ("Curated 472", None),   # None = FALLBACK_UNIVERSE, resolved lazily
+}
+
+
+def resolve_universe(key: str = "ndx100") -> tuple[str, list[str]]:
+    """Return (label, tickers) for a universe key. Unknown keys fall back to
+    the Nasdaq-100 rather than silently scanning 472 — a typo in a query
+    string should not quintuple the scan."""
+    label, tickers = UNIVERSES.get(key, UNIVERSES["ndx100"])
+    return label, (tickers if tickers is not None else FALLBACK_UNIVERSE)
+
+
 TEST_UNIVERSE = ["AAPL", "NVDA", "MSFT", "GOOGL", "META"]
 
 

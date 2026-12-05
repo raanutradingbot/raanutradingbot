@@ -40,7 +40,10 @@ _DATA_DIR = data_dir()
 PICKS_CACHE = state_path("last_picks.json")
 PICKS_CACHE_S2 = state_path("last_picks_s2.json")
 PICKS_CACHE_S3 = state_path("last_picks_s3.json")
-RECS_CACHE = state_path("recommendations.json")
+# One cache per universe. A single file would be rewritten on every switch,
+# so flipping Nasdaq-100 <-> curated 472 would rescan both every time.
+def _recs_cache(universe: str):
+    return state_path(f"recommendations_{universe}.json")
 
 ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "").strip()
 ALPACA_SECRET  = os.getenv("ALPACA_SECRET_KEY", "").strip()
@@ -740,23 +743,24 @@ REC_MIN_SCORE = int(os.getenv("REC_MIN_SCORE", "60") or 60)
 _rec_lock = asyncio.Lock()
 
 
-def _save_recs(data: dict):
+def _save_recs(data: dict, universe: str):
     try:
-        RECS_CACHE.write_text(json.dumps(data, indent=2, default=str))
+        _recs_cache(universe).write_text(json.dumps(data, indent=2, default=str))
     except Exception as e:
         log.warning(f"Could not write recommendations cache: {e}")
 
 
-def _load_recs() -> Optional[dict]:
-    if RECS_CACHE.exists():
+def _load_recs(universe: str) -> Optional[dict]:
+    p = _recs_cache(universe)
+    if p.exists():
         try:
-            return json.loads(RECS_CACHE.read_text())
+            return json.loads(p.read_text())
         except Exception:
             pass
     return None
 
 
-def _build_recommendations() -> dict:
+def _build_recommendations(universe_key: str = "ndx100") -> dict:
     """
     Screen the curated universe once and score every ticker on all four
     engines: S1 pullback, S2 breakout, S3 leader dip (long) and S4 breakdown
@@ -767,14 +771,14 @@ def _build_recommendations() -> dict:
     lose more than the position, which neither the ATR stops in
     profit_monitor.py nor the risk sizing in kelly.py currently model.
     """
-    from scanner import FALLBACK_UNIVERSE, get_ticker_name, CHUNK_SIZE
+    from scanner import get_ticker_name, CHUNK_SIZE, resolve_universe
     from strategy import (score_from_df, batch_download, benchmark_return_3m,
                           atr_pct_from_df)
     from strategy2 import score_from_df_s2
     from strategy3 import score_from_df_s3
     from strategy_short import score_from_df_short, VALIDATED as SHORT_VALIDATED
 
-    universe = FALLBACK_UNIVERSE
+    universe_label, universe = resolve_universe(universe_key)
     bench = benchmark_return_3m()
 
     longs: list[dict] = []
@@ -835,6 +839,8 @@ def _build_recommendations() -> dict:
         "shorts": shorts,
         "scanned": scanned,
         "universe": len(universe),
+        "universe_key": universe_key,
+        "universe_label": universe_label,
         "bench_3m": round(bench * 100, 1) if bench is not None else None,
         "min_score": REC_MIN_SCORE,
         "scanned_at": datetime.now(timezone.utc).isoformat(),
@@ -1507,7 +1513,7 @@ async def auto_scan_preview():
 
 # ---------- LIVE RECOMMENDATIONS ----------
 @app.get("/api/recommendations")
-async def recommendations(refresh: bool = False):
+async def recommendations(refresh: bool = False, universe: str = "ndx100"):
     """
     Buy calls and short calls on one screen, served from cache and rebuilt
     lazily once the cache passes REC_TTL_SEC. The dashboard polls this; the
@@ -1515,28 +1521,33 @@ async def recommendations(refresh: bool = False):
 
     `shorts` is display only. There is no short order path in this project.
     """
-    cached = _load_recs()
+    from scanner import UNIVERSES
+    if universe not in UNIVERSES:
+        universe = "ndx100"
+
+    cached = _load_recs(universe)
     age = _recs_age_sec(cached)
     stale = (cached is None) or (age is None) or (age > REC_TTL_SEC)
 
     if refresh or stale:
         # One rebuild at a time. Without the lock every poll that arrives
-        # during a 20-second scan starts its own scan of 472 tickers.
+        # during a 20-second scan starts its own scan of the whole universe.
         if _rec_lock.locked():
             if cached:
                 cached["rebuilding"] = True
                 cached["age_sec"] = round(age) if age is not None else None
                 return cached
         async with _rec_lock:
-            cached2 = _load_recs()
+            cached2 = _load_recs(universe)
             age2 = _recs_age_sec(cached2)
             if not refresh and cached2 and age2 is not None and age2 <= REC_TTL_SEC:
                 cached = cached2          # someone else just refreshed it
             else:
                 loop = asyncio.get_event_loop()
                 try:
-                    cached = await loop.run_in_executor(None, _build_recommendations)
-                    _save_recs(cached)
+                    cached = await loop.run_in_executor(
+                        None, _build_recommendations, universe)
+                    _save_recs(cached, universe)
                 except Exception as e:
                     log.exception(f"[recs] build failed: {e}")
                     if cached:
@@ -1549,6 +1560,7 @@ async def recommendations(refresh: bool = False):
     out["age_sec"] = round(age) if age is not None else None
     out["ttl_sec"] = REC_TTL_SEC
     out["rebuilding"] = False
+    out["universes"] = [{"key": k, "label": v[0]} for k, v in UNIVERSES.items()]
     return out
 
 
