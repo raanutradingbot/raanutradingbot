@@ -1,0 +1,19 @@
+deploy-oracle.sh
+  s_373c128c1b0736::t_d8154f9171da19 152-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cd3e89eb0b392df0fcafc9cae525c4be56e0744b",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
