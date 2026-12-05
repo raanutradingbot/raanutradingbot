@@ -1,0 +1,33 @@
+server.py
+  s_373c128c1b0736::t_9cff0833f674cf 771-772,791-802,818-819,1056-1061,1063,1079-1080,1091-1092
+  s_373c128c1b0736::t_d37312526a5630 43,728-770,773-790,803-817,820-860,1508-1552
+  s_373c128c1b0736::t_23c13772a28e08 1553-1554
+strategy_short.py
+  s_373c128c1b0736::t_6ee66ca3cad232 1-361
+RaanuTradingBot.html
+  s_373c128c1b0736::t_bc03b9009d0b82 938,1585-1670
+  s_373c128c1b0736::t_f2b262edfcee84 1671
+  s_373c128c1b0736::t_50e5b51934a96e 56,77,89,584-623,645,720-759,890-891
+.gitignore
+  s_373c128c1b0736::t_4d3305a0641e19 45-50
+  s_373c128c1b0736::t_d37312526a5630 51
+CLAUDE.md
+  s_373c128c1b0736::t_841a5fafd03d65 56,263-334,1006-1007,1112-1122
+  s_373c128c1b0736::t_6fdc6abbc279a3 1123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8967f995c9d505aa15d79ea2a2046a6153555d51",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakash.rajamani@deliveryhero.com>"
+    }
+  }
+}
