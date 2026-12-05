@@ -1,0 +1,26 @@
+manifest.webmanifest
+  s_373c128c1b0736::t_ca929ef87e20ea 2,5-6,11-14,16-33
+RaanuTradingBot.html
+  s_373c128c1b0736::t_ca929ef87e20ea 25,27,31,630,642,835-846,1722,2039
+sw.js
+  s_373c128c1b0736::t_4701167a036896 93,114-117
+  s_373c128c1b0736::t_ca929ef87e20ea 16-21,27-32,59,68,71
+DEPLOY.md
+  s_373c128c1b0736::t_58b2b5aa30b064 16-26,38,55-56,59-66,70-71,84,95-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8feddd0dce6cd43838a737d7e51ad24af527c388",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
