@@ -53,6 +53,7 @@ Concretely, in this project:
 ├── profit_monitor.py      ← Exit engine (ATR-scaled stop / trailing stop)
 ├── strategy2.py           ← S2 breakout engine (Minervini stage-2 / VCP)
 ├── strategy3.py           ← S3 leader-dip engine (Bollinger + MACD mean reversion)
+├── strategy_short.py      ← S4 breakdown-short engine (DISPLAY ONLY, UNVALIDATED)
 ├── backtest.py            ← Walk-forward backtester (signal cache + fast sim)
 ├── kelly.py               ← Kelly Criterion position sizing (Quarter Kelly)
 ├── datadir.py             ← Resolves the persistent state dir (volume / local / tmp)
@@ -256,6 +257,78 @@ median 11-day hold. Converting S3 to intraday would not tune this result, it
 would discard it: %B and MACD on 5-minute bars are different signals, yfinance
 only serves ~60 days of 1-minute data (so the both-halves test is impossible),
 and the 300s exit poll is far too slow for minute-scale holds.
+
+---
+
+## 📉 Strategy 4 — strategy_short.py ("Breakdown Short") — DISPLAY ONLY
+
+The first short-side engine in the project, added 5 Dec 2026. It is a mirror
+of S1 rather than a new model: same eight components, same weights, same
+0-100 scale, every condition inverted.
+
+| Gate | Long (S1) | Short (S4) |
+|------|-----------|------------|
+| Hard trend gate | price > EMA200, EMA50 > EMA200, EMA50 rising | price < EMA200, EMA50 < EMA200, EMA50 **falling** |
+| Score cap outside the gate | `UPTREND_SCORE_CAP` 45 | `DOWNTREND_SCORE_CAP` 45 |
+| Entry quality | pullback to a rising 20-EMA, RSI 40-55 | **rally into** a falling 20-EMA, RSI 45-60 |
+| Penalised | RSI > 72 (chasing) | RSI < 28 (**squeeze risk**) |
+| Relative strength | rewards beating SPY | rewards **lagging** SPY |
+| Fib structure | golden pocket of the last up-impulse | `breakdown_pocket()` — pocket of the last **down**-impulse |
+
+⚠️ **TWO THINGS THAT MUST NOT BE QUIETLY DROPPED.**
+
+**1. It has never been backtested.** Every other engine here earned its place
+by surviving `backtest.py`'s walk-forward and the both-halves split. S4 has
+been through neither. It is a mirror of a model that has itself never beaten
+SPY buy-and-hold, inverted onto a side where losses are unbounded.
+`VALIDATED = False` in the module is read by `/api/recommendations` and
+printed on the dashboard so the screen can never present it as tested. Flip
+it only when a `--robustness` result is written into this file.
+
+**2. It is structurally display-only.** `auto_trader.py` does not import
+`strategy_short`, and no order path calls it — that separation IS the safety
+property, not the UI. A short can lose more than the position, which neither
+the ATR stops in `profit_monitor.py` nor the risk sizing in `kelly.py` model.
+Wiring this to orders means reworking both first, and a margin account.
+
+`scanner.py` deliberately has **no** `find_short_candidates()`: the only
+caller is `_build_recommendations()` in `server.py`, which already scores S4
+inline off the shared batch download. A second entry point would be dead code
+and a second thing to keep in step.
+
+---
+
+## 🖥 Live Calls — /api/recommendations + the Calls tab
+
+One screen answering "what would you take right now, and on which side".
+Long calls (S1/S2/S3) and short calls (S4) side by side, not behind a filter:
+on a mixed tape the useful information is that **both fire at once**, and
+hiding one side makes the book look one-directional when it is not. On
+5 Dec 2026 the first run returned **170 longs and 66 shorts** simultaneously.
+
+- **ONE batch download feeds all four scorers.** Calling `find_top_picks` +
+  `_s2` + `_s3` separately would pull the same 472 tickers from Yahoo four
+  times for one view. Full build: ~35s. Cached: ~30ms.
+- **Refresh is lazy, not a loop.** The first request past `REC_TTL_SEC`
+  (default 900) rebuilds under an `asyncio.Lock`; everyone else is served the
+  cache. A background loop would hammer Yahoo all night for a view nobody has
+  open, and the bars are daily. The lock matters: without it every poll
+  arriving during a 35-second scan starts its own scan.
+- Cache: `recommendations.json` on the volume. Gitignored.
+- The dashboard polls every 60s, **only while the Calls page is open and the
+  tab is visible**.
+
+⚠️ **170 candidates over the threshold is a haystack, not a recommendation
+list**, so the page caps each column at 12 and says how many it is hiding.
+It does **not** claim those 12 are the best ones — `--sweep-rank` showed the
+score does not rank, and sorting 170 names by a number that does not rank
+would dress that ordering up as a priority list. The three findings most
+likely to be "simplified" away are printed on the page itself, above the
+results, for that reason.
+
+The SPY 3-month benchmark is shown next to the freshness stamp. Relative
+strength is measured against it, so "lagging SPY by 30pp" means something
+different when SPY is itself down — as it was (-5.2%) on the day this shipped.
 
 ---
 
@@ -930,6 +1003,8 @@ git push
 - [x] Pick outcome tracking with a SPY baseline (`picks_log.py`)
 - [x] Per-strategy cash shares, so execution order no longer decides allocation
 - [x] Strategy stamped into `client_order_id` — attribution survives a log wipe
+- [x] S4 breakdown-short engine + Live Calls tab (buy + short, display only)
+- [x] A broker auth failure returns 502, not 401 — see the gotcha below
 
 ## 🔲 Pending / Next Steps
 - [ ] **Beat the benchmark.** S3 is the first strategy to survive the
@@ -1033,6 +1108,18 @@ key, or "unknown" silently starts meaning something.
   ordered 4× in one day). `get_held_symbols()` includes open buy orders.
 - The scheduled trade path had **no market-hours gate and no weekly-limit
   check** — only `run_one_cycle()` did. Both now apply to both paths.
+
+- **A 401 from this API must mean exactly one thing: the caller's
+  `API_READ_TOKEN` is wrong.** `alpaca_get/post/delete` used to pass Alpaca's
+  own 401 straight through, and the dashboard's `j()` turns any 401 into the
+  passphrase prompt. So when the Alpaca keys died, the entire dashboard hid
+  behind a login wall that **no passphrase could ever clear** — the data was
+  fine, the gate was lying about why. Upstream auth failures are 502 now.
+- **`strategy2.py` and `strategy3.py` do not return `atr_pct`;** only
+  `strategy.py` and `strategy_short.py` do. Every S2/S3 row rendered
+  "ATR —", and ATR is the number the exit engine scales the stop from — i.e.
+  the number that decides whether to take the trade. `_build_recommendations()`
+  fills it per ticker rather than changing three engines' return contracts.
 
 ### General
 - `MBGYY` (Mercedes-Benz ADR) was timing out yfinance — removed from universe

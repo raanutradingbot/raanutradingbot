@@ -53,7 +53,7 @@
   --green:#2f9e44; --red:#ec4a1e;
   /* S3 moves off violet — it would now be indistinguishable from the accent.
      Blue is free precisely because the accent stopped being blue. */
-  --s1:#2f9e44; --s2:#f0a02e; --s3:#2f80ed;
+  --s1:#2f9e44; --s2:#f0a02e; --s3:#2f80ed; --s4:#d6336c;
   --hover:#efe7fc; --btn-off:#cabbe8;
   --shadow:rgba(105,65,198,.06); --shadow-lg:rgba(105,65,198,.12);
 }
@@ -74,7 +74,7 @@
   --text:#c5bdd6; --head:#f2eefa; --muted:#8a819e;
   --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
   --green:#3ecf6a; --red:#ff6a4d;
-  --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5;
+  --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595;
   --hover:#241d38; --btn-off:#3a3350;
   --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
 }
@@ -86,7 +86,7 @@
     --text:#c5bdd6; --head:#f2eefa; --muted:#8a819e;
     --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
     --green:#3ecf6a; --red:#ff6a4d;
-    --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5;
+    --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595;
     --hover:#241d38; --btn-off:#3a3350;
     --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
   }
@@ -581,6 +581,46 @@ details .inner{padding:0 18px 16px}
      proportional font throws that alignment away. */
   .alertitem .ab{font:400 12.5px/1.6 var(--mono);color:var(--text);
                  margin-top:7px;white-space:pre-wrap;word-break:break-word}
+
+/* ── Calls page ──────────────────────────────────────────
+   Two sides on one screen. Long and short are shown side by side rather than
+   behind a filter, because the useful information on a mixed tape is that both
+   fire at once — hiding one side makes the book look one-directional when it
+   is not. */
+.calls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.calls{grid-template-columns:1fr}}
+.callcol{min-width:0}
+.callcol>h3{margin:0 0 8px;font-size:13px;font-weight:600;letter-spacing:.02em;
+  display:flex;align-items:center;gap:8px}
+.callcol>h3 .n{font:600 11px/1 'IBM Plex Mono',monospace;color:var(--muted)}
+.sideL{border-left:3px solid var(--green);padding-left:8px}
+.sideS{border-left:3px solid var(--s4);padding-left:8px}
+.crow{display:flex;gap:10px;align-items:flex-start;padding:9px 11px;
+  border-bottom:1px solid var(--line)}
+.crow:last-child{border-bottom:0}
+.crow .cmain{flex:1;min-width:0}
+.crow .csym{font-weight:600}
+.crow .csub{font-size:11px;color:var(--muted);margin-top:1px}
+.crow .cwhy{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.45}
+.crow .cnum{font:600 15px/1 'IBM Plex Mono',monospace;text-align:right;min-width:34px}
+.crow .cmeta{font:400 10px/1.5 'IBM Plex Mono',monospace;color:var(--muted);
+  text-align:right;white-space:nowrap}
+.callbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.fresh{font:400 11px/1 'IBM Plex Mono',monospace;color:var(--muted)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--green);margin-right:5px;vertical-align:middle}
+.dot.stale{background:var(--warn)}
+.dot.busy{background:var(--accent);animation:pulse 1.1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+/* The caveats are on the screen, not in a doc nobody opens. Each one cost
+   real money or real time to learn; see CLAUDE.md. */
+.warnbox{border:1px solid var(--line);border-left:3px solid var(--warn);
+  border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--card2,transparent)}
+.warnbox b{color:var(--head)}
+.warnbox ul{margin:6px 0 0;padding-left:16px;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.dispon{display:inline-block;font:600 9px/1 'IBM Plex Mono',monospace;
+  letter-spacing:.06em;padding:3px 5px;border:1px solid var(--s4);color:var(--s4);
+  border-radius:4px;vertical-align:middle}
 </style>
 
 <div id="dayBar"><span class="lbl">Day&#39;s P&amp;L</span><b id="dayBarV">—</b></div>
@@ -602,6 +642,7 @@ details .inner{padding:0 18px 16px}
     <div class="logo"><img src="/icons/mark.png" alt="" width="34" height="34"><span class="wm">Raanu<b>Bot</b></span></div>
     <nav id="nav">
       <a data-p="dash" class="on"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></i><span class="lb">Dashboard</span></a>
+      <a data-p="calls"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></i><span class="lb">Calls</span></a>
       <a data-p="orders"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span class="lb">Orders</span></a>
       <a data-p="signals"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-6M22 18v-9"/></svg></i><span class="lb">Signals</span></a>
       <a data-p="alerts"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 003.4 0"/></svg></i><span class="lb">Alerts</span></a>
@@ -674,6 +715,46 @@ details .inner{padding:0 18px 16px}
     <div id="closedWrap" class="cards"><div class="card"><div class="empty">Loading…</div></div></div>
 
     <div id="ordWrap" class="cards" style="display:none"><div class="card"><div class="empty">Loading…</div></div></div>
+  </section>
+
+  <!-- ─────────── CALLS (BUY + SHORT) ─────────── -->
+  <section class="page" id="p-calls">
+    <h2>Live calls <em id="callNote">buy and short candidates, refreshed from the daily engines</em></h2>
+
+    <div class="callbar">
+      <button class="btn" id="callRefresh">Refresh now</button>
+      <span class="fresh" id="callFresh"><span class="dot busy"></span>Loading…</span>
+      <span style="flex:1"></span>
+      <span class="chip mut" id="callBench">—</span>
+    </div>
+
+    <div class="warnbox" id="callWarn">
+      <b>Read these before acting on anything here.</b>
+      <ul>
+        <li><b>The score does not rank.</b> <code>backtest.py --sweep-rank</code> found that
+            raising the score bar made results <em>worse</em> — at 15 positions, alpha fell
+            +3.20% → +2.55% → −4.65% as the bar went 60 → 70 → 80. A higher number on this
+            screen is not evidence of a better trade.</li>
+        <li><b>No strategy here has beaten SPY buy-and-hold in any test.</b> S3 is the only
+            one profitable in both halves of the backtest, and it still returned +42% against
+            the index's +79%.</li>
+        <li><b>Short calls are unvalidated and display only.</b> S4 has never been through
+            <code>backtest.py</code>. There is no short order path: a short can lose more than
+            the position, which neither the ATR stops nor the Kelly sizing model.</li>
+      </ul>
+    </div>
+
+    <div class="calls">
+      <div class="callcol">
+        <h3 class="sideL">Buy calls <span class="n" id="nLong">—</span></h3>
+        <div class="card" id="callLong"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="callcol">
+        <h3 class="sideS">Short calls <span class="n" id="nShort">—</span>
+            <span class="dispon">DISPLAY ONLY</span></h3>
+        <div class="card" id="callShort"><div class="empty">Loading…</div></div>
+      </div>
+    </div>
   </section>
 
   <!-- ─────────── SIGNALS ─────────── -->
@@ -806,7 +887,8 @@ async function action(path, opts){
 }
 
 const STRAT = {s1:{n:'S1 Pullback',s:'S1',c:'var(--s1)'}, s2:{n:'S2 Breakout',s:'S2',c:'var(--s2)'},
-               s3:{n:'S3 Leader Dip',s:'S3',c:'var(--s3)'}, manual:{n:'Manual',s:'MAN',c:'var(--muted)'}};
+               s3:{n:'S3 Leader Dip',s:'S3',c:'var(--s3)'}, s4:{n:'S4 Breakdown',s:'S4',c:'var(--s4)'},
+               manual:{n:'Manual',s:'MAN',c:'var(--muted)'}};
 const sof = o => STRAT[(o.strategy||'').toLowerCase()] ? (o.strategy||'').toLowerCase() : '';
 // Strategy groups sort in strategy order, not alphabetically; anything
 // unrecognised (including untagged) sorts last. Used by both order views.
@@ -853,6 +935,7 @@ function go(p){
   document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on', s.id==='p-'+p));
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p));
   location.hash = p;
+  if(p==='calls'){ renderCalls(false); callsPoll(true); } else callsPoll(false);
   if(p==='orders')   renderOrders();
   if(p==='strategy') renderStrategy();
   if(p==='signals'){ renderPicks(); renderOutcomes(); }
@@ -1498,6 +1581,93 @@ async function renderOutcomes(){
              ${f.d1!=null?`<div class="sub">1d ${pct(f.d1)}</div>`:''}</div>
       </div>`;}).join('')}</div>` : ''}`;
 }
+
+/* ── live calls ─────────────────────────────────────────
+   Buy and short candidates from one server-side scan of the curated universe.
+   The server caches and rebuilds lazily past its TTL, so polling here is cheap
+   and the screen is never older than the TTL. Polling runs only while this
+   page is open and the tab is visible — a dashboard left open overnight should
+   not keep a scan loop warm.
+
+   Rows are capped. A run can put 170 names over the threshold, which is a
+   haystack, not a recommendation; and since --sweep-rank showed the score does
+   not rank, showing all of them sorted by score would dress an ordering the
+   evidence contradicts as a priority list. */
+const CALL_CAP = 12;
+let callTimer = null, callBusy = false;
+
+function callRow(r, side){
+  const sym = r.ticker || '—';
+  const nm  = r.name && r.name !== sym ? `<div class="csub">${r.name}</div>` : '';
+  const why = (r.reasons || [])[0] || '';
+  // vs SPY: negative is the favourable direction for a short, positive for a
+  // long, so colour it by side rather than by sign.
+  const rel = r.rel_strength;
+  const relCls = rel == null ? 'mut' : (side === 'short' ? (rel < 0 ? 'up' : 'down')
+                                                         : (rel >= 0 ? 'up' : 'down'));
+  return `<div class="crow">
+    <div class="cmain">
+      <div><span class="csym">${sym}</span> ${stag(r.strategy)}</div>
+      ${nm}
+      <div class="cwhy">${why}</div>
+    </div>
+    <div>
+      <div class="cnum" style="color:${side==='short'?'var(--s4)':'var(--green)'}">${r.score}</div>
+      <div class="cmeta">${money(r.price||0)}</div>
+      <div class="cmeta">RSI ${r.rsi!=null?Number(r.rsi).toFixed(0):'—'}
+           · ATR ${r.atr_pct!=null?Number(r.atr_pct).toFixed(1)+'%':'—'}</div>
+      <div class="cmeta">3M <span class="${cls(r.mom_3m||0)}">${r.mom_3m!=null?pct(r.mom_3m):'—'}</span>
+           · SPY <span class="${relCls}">${rel!=null?pct(rel):'—'}</span></div>
+    </div>
+  </div>`;
+}
+
+function paintCalls(d){
+  const L = d.longs || [], S = d.shorts || [];
+  el('nLong').textContent  = L.length ? `${L.length} over ${d.min_score||60}` + (L.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
+  el('nShort').textContent = S.length ? `${S.length} over ${d.min_score||60}` + (S.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
+
+  el('callLong').innerHTML  = L.length
+    ? L.slice(0,CALL_CAP).map(r=>callRow(r,'long')).join('')
+    : '<div class="empty">Nothing in a confirmed uptrend over the threshold</div>';
+  el('callShort').innerHTML = S.length
+    ? S.slice(0,CALL_CAP).map(r=>callRow(r,'short')).join('')
+    : '<div class="empty">Nothing in a confirmed downtrend over the threshold</div>';
+
+  // The benchmark belongs on screen: relative strength is measured against it,
+  // so "lagging SPY by 30pp" means something different when SPY is itself down.
+  const b = d.bench_3m;
+  el('callBench').textContent = b==null ? 'SPY 3M unavailable'
+    : `SPY 3M ${b>=0?'+':''}${b}%` + (b<0 ? ' — market itself is falling' : '');
+
+  const age = d.age_sec, ttl = d.ttl_sec || 900;
+  const when = d.scanned_at ? new Date(d.scanned_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}) : '—';
+  const st = d.rebuilding ? 'busy' : (age!=null && age>ttl ? 'stale' : '');
+  el('callFresh').innerHTML = `<span class="dot ${st}"></span>`
+    + (d.rebuilding ? 'Rescanning…'
+       : `as of ${when}${age!=null?` · ${age<60?age+'s':Math.round(age/60)+'m'} old`:''}`
+         + ` · ${d.scanned||0}/${d.universe||0} screened`);
+}
+
+async function renderCalls(force){
+  if(callBusy) return;
+  callBusy = true;
+  if(force){ el('callFresh').innerHTML = '<span class="dot busy"></span>Rescanning 472 tickers…'; }
+  try{
+    const d = await j('/api/recommendations' + (force ? '?refresh=true' : ''));
+    if(d) paintCalls(d);
+    else el('callFresh').innerHTML = '<span class="dot stale"></span>Could not load';
+  } finally { callBusy = false; }
+}
+
+function callsPoll(on){
+  if(callTimer){ clearInterval(callTimer); callTimer = null; }
+  if(on) callTimer = setInterval(() => {
+    if(document.visibilityState === 'visible') renderCalls(false);
+  }, 60000);
+}
+
+el('callRefresh').onclick = () => renderCalls(true);
 
 el('scanBtn').onclick = () => {
   const btn=el('scanBtn'), body=el('sig'), prog=el('prog'), bar=prog.querySelector('i');

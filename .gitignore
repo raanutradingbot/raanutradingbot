@@ -42,3 +42,10 @@ twa/gradlew.bat
 twa/manifest-checksum.txt
 twa/settings.gradle
 tools/__pycache__/
+
+# Third-party Claude skill pack (trader-*), installed locally, not project source.
+# trader/ is the state those skills read and write (config.json holds the SEC
+# User-Agent, i.e. a real name and email) — runtime, and personal, so never committed.
+.claude/skills/
+trader/
+recommendations.json

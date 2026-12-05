@@ -40,6 +40,7 @@ _DATA_DIR = data_dir()
 PICKS_CACHE = state_path("last_picks.json")
 PICKS_CACHE_S2 = state_path("last_picks_s2.json")
 PICKS_CACHE_S3 = state_path("last_picks_s3.json")
+RECS_CACHE = state_path("recommendations.json")
 
 ALPACA_API_KEY = os.getenv("ALPACA_API_KEY", "").strip()
 ALPACA_SECRET  = os.getenv("ALPACA_SECRET_KEY", "").strip()
@@ -724,6 +725,139 @@ async def _scheduled_trade_loop():
 _seed_result: dict = {"seeded": 0, "reason": "startup not run"}
 
 
+# ---------- LIVE RECOMMENDATIONS (BUY + SHORT CALLS) ----------
+# One screen answering "what would you take right now, and on which side".
+#
+# Deliberately ONE batch download feeding all four scorers. Calling
+# find_top_picks + _s2 + _s3 + find_short_candidates would pull the same 472
+# tickers from Yahoo four times for one view.
+#
+# Refresh is LAZY, not a loop: the first request past the TTL rebuilds and
+# everyone else is served the cache. A background loop would hammer Yahoo all
+# night for a view nobody has open, and the underlying bars are daily.
+REC_TTL_SEC = int(os.getenv("REC_TTL_SEC", "900") or 900)
+REC_MIN_SCORE = int(os.getenv("REC_MIN_SCORE", "60") or 60)
+_rec_lock = asyncio.Lock()
+
+
+def _save_recs(data: dict):
+    try:
+        RECS_CACHE.write_text(json.dumps(data, indent=2, default=str))
+    except Exception as e:
+        log.warning(f"Could not write recommendations cache: {e}")
+
+
+def _load_recs() -> Optional[dict]:
+    if RECS_CACHE.exists():
+        try:
+            return json.loads(RECS_CACHE.read_text())
+        except Exception:
+            pass
+    return None
+
+
+def _build_recommendations() -> dict:
+    """
+    Screen the curated universe once and score every ticker on all four
+    engines: S1 pullback, S2 breakout, S3 leader dip (long) and S4 breakdown
+    (short). Blocking — call it in an executor.
+
+    Shorts are returned in their own list and are DISPLAY ONLY. No order path
+    reads them, and auto_trader.py does not import strategy_short: a short can
+    lose more than the position, which neither the ATR stops in
+    profit_monitor.py nor the risk sizing in kelly.py currently model.
+    """
+    from scanner import FALLBACK_UNIVERSE, get_ticker_name, CHUNK_SIZE
+    from strategy import (score_from_df, batch_download, benchmark_return_3m,
+                          atr_pct_from_df)
+    from strategy2 import score_from_df_s2
+    from strategy3 import score_from_df_s3
+    from strategy_short import score_from_df_short, VALIDATED as SHORT_VALIDATED
+
+    universe = FALLBACK_UNIVERSE
+    bench = benchmark_return_3m()
+
+    longs: list[dict] = []
+    shorts: list[dict] = []
+    scanned = 0
+
+    for i in range(0, len(universe), CHUNK_SIZE):
+        chunk = universe[i:i + CHUNK_SIZE]
+        data = batch_download(chunk)
+        for ticker in chunk:
+            df = data.get(ticker)
+            scanned += 1
+
+            # strategy2 and strategy3 never returned atr_pct, so their rows
+            # rendered "ATR —". The exit engine scales every stop from ATR, so
+            # a candidate without it cannot say where the trade would be closed
+            # — the number that decides whether to take it. Computed once here
+            # rather than changing three engines' return contracts.
+            atr_fallback = None
+            if df is not None:
+                try:
+                    atr_fallback = atr_pct_from_df(df)
+                except Exception:
+                    atr_fallback = None
+
+            for scorer, gate, strat in (
+                (score_from_df,    "uptrend",    "s1"),
+                (score_from_df_s2, "stage2",     "s2"),
+                (score_from_df_s3, "leader_dip", "s3"),
+            ):
+                try:
+                    r = scorer(ticker, df, bench_ret_3m=bench)
+                except Exception as e:
+                    log.debug(f"[recs] {strat} {ticker}: {e}")
+                    continue
+                if r.get("ok") and r.get(gate) and r.get("score", 0) >= REC_MIN_SCORE:
+                    r["strategy"] = strat
+                    r["side"] = "long"
+                    r["executable"] = True
+                    r["name"] = get_ticker_name(ticker)
+                    if r.get("atr_pct") is None:
+                        r["atr_pct"] = atr_fallback
+                    longs.append(r)
+
+            try:
+                rs = score_from_df_short(ticker, df, bench_ret_3m=bench)
+                if rs.get("ok") and rs.get("downtrend") and rs.get("score", 0) >= REC_MIN_SCORE:
+                    rs["name"] = get_ticker_name(ticker)
+                    shorts.append(rs)
+            except Exception as e:
+                log.debug(f"[recs] s4 {ticker}: {e}")
+
+    longs.sort(key=lambda x: x.get("score", 0), reverse=True)
+    shorts.sort(key=lambda x: x.get("score", 0), reverse=True)
+
+    return {
+        "longs": longs,
+        "shorts": shorts,
+        "scanned": scanned,
+        "universe": len(universe),
+        "bench_3m": round(bench * 100, 1) if bench is not None else None,
+        "min_score": REC_MIN_SCORE,
+        "scanned_at": datetime.now(timezone.utc).isoformat(),
+        # Carried to the UI so the screen can never present the short side as
+        # tested. Every long engine earned its place via backtest.py's
+        # walk-forward and both-halves split; S4 has been through neither.
+        "shorts_validated": bool(SHORT_VALIDATED),
+        "shorts_executable": False,
+    }
+
+
+def _recs_age_sec(cached: Optional[dict]) -> Optional[float]:
+    if not cached or not cached.get("scanned_at"):
+        return None
+    try:
+        ts = datetime.fromisoformat(cached["scanned_at"])
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - ts).total_seconds()
+    except Exception:
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from profit_monitor import monitor_loop
@@ -919,8 +1053,14 @@ async def alpaca_get(path: str, params: Optional[dict] = None):
             r = await client.get(url, headers=alpaca_headers(), params=params)
         except httpx.RequestError as e:
             raise HTTPException(status_code=502, detail=f"Network error: {e}")
+    # 502, NOT 401. A 401 from this API has exactly one meaning — the caller's
+    # API_READ_TOKEN is wrong — and the dashboard's j() turns any 401 into the
+    # passphrase prompt. Passing Alpaca's 401 straight through made dead broker
+    # keys look like a rejected passphrase: the whole dashboard hid behind a
+    # login wall that no passphrase could ever clear. The upstream failed, not
+    # the caller, so it is a gateway error.
     if r.status_code == 401:
-        raise HTTPException(status_code=401, detail="Alpaca rejected the API key. Check ALPACA_API_KEY and ALPACA_SECRET_KEY in .env.")
+        raise HTTPException(status_code=502, detail="Alpaca rejected the API key. Check ALPACA_API_KEY and ALPACA_SECRET_KEY in .env.")
     if r.status_code == 429:
         raise HTTPException(status_code=429, detail="Alpaca rate limit hit.")
     if r.status_code >= 400:
@@ -936,6 +1076,8 @@ async def alpaca_post(path: str, body: dict):
             r = await client.post(url, headers=alpaca_headers(), json=body)
         except httpx.RequestError as e:
             raise HTTPException(status_code=502, detail=f"Network error: {e}")
+    if r.status_code == 401:
+        raise HTTPException(status_code=502, detail="Alpaca rejected the API key. Check ALPACA_API_KEY and ALPACA_SECRET_KEY in .env.")
     if r.status_code >= 400:
         raise HTTPException(status_code=r.status_code, detail=f"Alpaca error: {r.text}")
     return r.json()
@@ -946,6 +1088,8 @@ async def alpaca_delete(path: str):
     log.info(f"DELETE {url}")
     async with httpx.AsyncClient(timeout=30) as client:
         r = await client.delete(url, headers=alpaca_headers())
+    if r.status_code == 401:
+        raise HTTPException(status_code=502, detail="Alpaca rejected the API key. Check ALPACA_API_KEY and ALPACA_SECRET_KEY in .env.")
     if r.status_code >= 400:
         raise HTTPException(status_code=r.status_code, detail=r.text)
     return {"cancelled": True}
@@ -1359,6 +1503,53 @@ async def auto_scan_preview():
         "picks":      cached["picks"],
         "actionable": [p for p in cached["picks"] if p.get("score", 0) >= MIN_SIGNAL_SCORE and p.get("uptrend") and p.get("ticker")],
     }
+
+
+# ---------- LIVE RECOMMENDATIONS ----------
+@app.get("/api/recommendations")
+async def recommendations(refresh: bool = False):
+    """
+    Buy calls and short calls on one screen, served from cache and rebuilt
+    lazily once the cache passes REC_TTL_SEC. The dashboard polls this; the
+    poll is cheap because only the first caller past the TTL does the work.
+
+    `shorts` is display only. There is no short order path in this project.
+    """
+    cached = _load_recs()
+    age = _recs_age_sec(cached)
+    stale = (cached is None) or (age is None) or (age > REC_TTL_SEC)
+
+    if refresh or stale:
+        # One rebuild at a time. Without the lock every poll that arrives
+        # during a 20-second scan starts its own scan of 472 tickers.
+        if _rec_lock.locked():
+            if cached:
+                cached["rebuilding"] = True
+                cached["age_sec"] = round(age) if age is not None else None
+                return cached
+        async with _rec_lock:
+            cached2 = _load_recs()
+            age2 = _recs_age_sec(cached2)
+            if not refresh and cached2 and age2 is not None and age2 <= REC_TTL_SEC:
+                cached = cached2          # someone else just refreshed it
+            else:
+                loop = asyncio.get_event_loop()
+                try:
+                    cached = await loop.run_in_executor(None, _build_recommendations)
+                    _save_recs(cached)
+                except Exception as e:
+                    log.exception(f"[recs] build failed: {e}")
+                    if cached:
+                        cached["error"] = str(e)
+                        return cached
+                    raise HTTPException(status_code=503, detail=f"Scan failed: {e}")
+        age = _recs_age_sec(cached)
+
+    out = dict(cached or {})
+    out["age_sec"] = round(age) if age is not None else None
+    out["ttl_sec"] = REC_TTL_SEC
+    out["rebuilding"] = False
+    return out
 
 
 # ---------- XETRA/GETTEX SCANNER ----------
