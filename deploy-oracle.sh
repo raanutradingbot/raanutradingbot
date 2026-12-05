@@ -149,7 +149,15 @@ echo "  Caddyfile valid"
 # ---------------------------------------------------------------- deploy
 say "Build and start"
 docker compose up -d --build raanu
-docker compose up -d caddy          # picks up the new route
+docker compose up -d caddy
+
+# `up -d` leaves an already-running container alone when the service definition
+# itself did not change — and the Caddyfile is a read-only bind mount, so the
+# route added above would never reach the running proxy. Reload it explicitly.
+# This was hit on the first real deploy: every check passed, the container was
+# healthy, and /raanu/ still fell through to the analyser's catch-all and 404ed.
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 \
+  || docker compose restart caddy
 
 say "Verify"
 sleep 12
