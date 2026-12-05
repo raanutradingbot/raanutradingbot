@@ -1,0 +1,27 @@
+.gitignore
+  s_373c128c1b0736::t_b7699cab96aa3a 51
+server.py
+  s_373c128c1b0736::t_b7699cab96aa3a 1516,1524-1528,1534,1541,1548-1550,1563
+  s_373c128c1b0736::t_80c9bb0c5ccecd 43-46,746,748,753-755,757,763,774,781,842-843
+scanner.py
+  s_373c128c1b0736::t_83583da20c790d 270-313
+RaanuTradingBot.html
+  s_373c128c1b0736::t_0bb2f300f676ca 726-727,1599-1604,1651-1659,1672,1674-1675,1690-1701
+  s_373c128c1b0736::t_80ec192f6dcbc9 1702
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "f072d7c4249f93b8221141e0e09b17f1782ed89a",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
