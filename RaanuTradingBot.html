@@ -22,13 +22,13 @@
 <title>RaanuTradingBot</title>
 <!-- PWA. viewport-fit=cover above is what makes env(safe-area-inset-bottom)
      report a real value on notched iPhones, which the bottom tab bar needs. -->
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#6941c6">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RaanuBot">
-<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>
 /* Runs before the stylesheet so a saved dark preference never flashes white.
@@ -627,7 +627,7 @@ details .inner{padding:0 18px 16px}
 
 <div id="tokenGate">
   <div class="box">
-    <img src="/icons/mark.png" alt="" width="56" height="56"
+    <img src="icons/mark.png" alt="" width="56" height="56"
          style="border-radius:12px;display:block;margin:0 auto 12px">
     <h3 style="text-align:center">RaanuBot</h3>
     <p id="tokenMsg">Enter your passphrase to view the dashboard.</p>
@@ -639,7 +639,7 @@ details .inner{padding:0 18px 16px}
 
 <header>
   <div class="hwrap">
-    <div class="logo"><img src="/icons/mark.png" alt="" width="34" height="34"><span class="wm">Raanu<b>Bot</b></span></div>
+    <div class="logo"><img src="icons/mark.png" alt="" width="34" height="34"><span class="wm">Raanu<b>Bot</b></span></div>
     <nav id="nav">
       <a data-p="dash" class="on"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></i><span class="lb">Dashboard</span></a>
       <a data-p="calls"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></i><span class="lb">Calls</span></a>
@@ -832,7 +832,18 @@ details .inner{padding:0 18px 16px}
 </main>
 
 <script>
-const API = location.origin;
+/* Where this app lives. NOT always the origin root: on the Oracle box it is
+   served under a path on the analyser's domain
+   (https://prakashanalyser.duckdns.org/raanu/) and Caddy STRIPS that prefix
+   before forwarding, so the server never sees it and the browser has to put
+   it back on every request it makes. At the root BASE is "/" and API is the
+   bare origin, so localhost and the native app are unaffected.
+
+   Requires the trailing slash: /raanu/ not /raanu. The Caddy config in
+   DEPLOY.md redirects the slashless form, because without it this resolves
+   to the origin and every request 404s. */
+const BASE = location.pathname.replace(/[^/]*$/, '');
+const API  = (location.origin + BASE).replace(/\/$/, '');
 const S = {pos:[], orders:[], cfg:{}, cmp:{}, exit:{}, view:'closed', filt:'all',
            // levels the user has collapsed; survives the 30s refresh
            closedDays:new Set(), closedMonths:new Set(), closedStrats:new Set(),
@@ -1708,7 +1719,7 @@ el('scanBtn').onclick = () => {
   // EventSource cannot set headers, so the READ token goes in the query here.
   // It is the only place a token rides in a URL; see _presented_token() in
   // server.py for why that is acceptable for a read-only token.
-  const es=new EventSource('/api/scan/stream'+(readToken()?'?token='+encodeURIComponent(readToken()):''));
+  const es=new EventSource(API+'/api/scan/stream'+(readToken()?'?token='+encodeURIComponent(readToken()):''));
   const finish = msg => { es.close(); btn.disabled=false; btn.textContent='Scan market';
                           prog.style.display='none'; el('scanStat').textContent=msg; };
   es.onmessage = e => {
@@ -2025,7 +2036,7 @@ setInterval(() => { if(el('tokenGate').style.display!=='flex') load(); }, 30000)
    not compete with the first data load. */
 if('serviceWorker' in navigator){
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register(BASE+'sw.js')
       .then(r => { logLine('Offline shell ready','ok'); r.update(); })
       .catch(e => logLine('Service worker failed: '+e.message,'err'));
 

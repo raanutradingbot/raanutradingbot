@@ -13,10 +13,17 @@ PrakashAnalyser, in that project's `docker compose` stack behind its Caddy.
 | Stack | `docker compose` + Caddy, owned by the **prakashanalyser** repo |
 | Image | this repo's `Dockerfile` |
 
-⚠️ **It needs its OWN SUBDOMAIN, not a path.** The dashboard sets
-`const API = location.origin` and loads its assets from absolute roots
-(`/icons/...`, `/manifest.webmanifest`). Behind `/calls` every asset and every
-API call would 404. Point a second DuckDNS name at the same IP.
+### One domain, one path — no second subdomain
+
+It is served at **`https://prakashanalyser.duckdns.org/raanu/`**, on the
+analyser's existing domain and certificate. Caddy strips the `/raanu` prefix
+before forwarding, so the FastAPI app still sees ordinary `/api/...` paths and
+needs no `root_path`.
+
+⚠️ **The trailing slash is required.** `BASE` in the dashboard is derived from
+`location.pathname`, so `/raanu` (no slash) resolves to the origin root and
+every request 404s. The `redir` line below exists for exactly that and must
+not be dropped.
 
 ### One-time setup on the box
 
@@ -28,8 +35,7 @@ cd ~ && git clone https://github.com/raanutradingbot/raanutradingbot.git
 cd raanutradingbot && cp /path/to/your/.env .env    # never in git
 ```
 
-Then in the **prakashanalyser** repo, add the service to
-`docker-compose.yml`:
+In the **prakashanalyser** repo, add the service to `docker-compose.yml`:
 
 ```yaml
   raanu:
@@ -46,16 +52,23 @@ Then in the **prakashanalyser** repo, add the service to
       - raanu_data:/data        # add `raanu_data:` under the top-level `volumes:`
 ```
 
-and the route to its `Caddyfile`, leaving the existing block untouched:
+and add the two routes INSIDE the existing domain block in `Caddyfile`,
+leaving its `reverse_proxy app:3000` as the last/catch-all handler:
 
 ```
-raanubot.duckdns.org {
-	reverse_proxy raanu:8000
+prakashanalyser.duckdns.org {
+	redir /raanu /raanu/ 308
+	handle_path /raanu/* {
+		reverse_proxy raanu:8000
+	}
+	handle {
+		reverse_proxy app:3000
+	}
 }
 ```
 
-Caddy requests the certificate itself on first start, provided the DNS name
-already points at the box.
+`handle_path` strips the prefix; the bare `handle` keeps every other path on
+the Next.js app. Order matters — the catch-all must come last.
 
 ### Deploying a change
 
@@ -68,7 +81,7 @@ cd ~/prakashanalyser && docker compose up -d --build raanu
 Check it landed:
 
 ```bash
-curl -s https://raanubot.duckdns.org/api/health \
+curl -s https://prakashanalyser.duckdns.org/raanu/api/health \
   -H "Authorization: Bearer $API_READ_TOKEN" | python3 -m json.tool
 ```
 
@@ -79,10 +92,18 @@ sample, and makes every closed trade report as `s1`.
 
 ### Verified locally
 
-The image builds and runs: container healthy, `/`, `/api/health` and
-`/api/recommendations` all 200, `data_dir=/data`, `persistent=true`, and the
-caches land on the mounted volume. What is **not** verified is the box itself
-— no one has run this on Oracle yet.
+Built the image and ran it behind a real Caddy doing the same
+`redir` + `handle_path` as above, on a Docker network:
+
+- `/` kept serving the stand-in for the analyser
+- `/raanu` returned 308 to `/raanu/`
+- `/raanu/`, `/raanu/api/health`, `/raanu/icons/mark.png`,
+  `/raanu/manifest.webmanifest` and `/raanu/sw.js` all returned 200
+- in the browser `BASE` resolved to `/raanu/`, `API` to `.../raanu`, and every
+  XHR went to `/raanu/api/...`
+- container healthy, `data_dir=/data`, `persistent=true`, caches on the volume
+
+What is **not** verified is the box itself — nobody has run this on Oracle.
 
 ## Android app — one command
 

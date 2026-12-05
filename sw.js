@@ -13,17 +13,23 @@
  * icons — so the app opens instantly and works as an installed app rather than
  * a browser tab that needs a connection to show anything at all.
  */
-const SHELL = 'raanu-shell-v6';   // v6: sticky notifications
+const SHELL = 'raanu-shell-v7';   // v7: works under a path prefix
+/* The app is not always at the origin root — behind the analyser's Caddy it
+   is served from /raanu/. sw.js sits beside index, so "./" from its own URL
+   is the app root. Every "/" below used to be hardcoded, which under a prefix
+   cached the WRONG document as the offline shell. */
+const ROOT = new URL('./', self.location.href).pathname;
 const SHELL_URLS = [
   // "/" is deliberately NOT precached. It is the one file that changes on every
   // deploy, and precaching it meant a device could sit on an old copy — the app
   // showed the previous layout while the server had shipped a new one. It is
   // fetched network-first below and cached on each success instead.
-  '/manifest.webmanifest',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png',
-  '/icons/mark.png',
+  // Relative, so addAll() resolves them against this worker's own scope.
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+  'icons/mark.png',
 ];
 
 self.addEventListener('install', event => {
@@ -50,7 +56,7 @@ self.addEventListener('fetch', event => {
 
   // Never touch other origins, non-GET, or the API.
   if (url.origin !== self.location.origin || req.method !== 'GET') return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith(ROOT + 'api/')) return;
 
   // Navigations: network first so a deployed change is picked up, cached shell
   // only when the network genuinely fails.
@@ -59,10 +65,10 @@ self.addEventListener('fetch', event => {
       fetch(req)
         .then(res => {
           const copy = res.clone();
-          caches.open(SHELL).then(c => c.put('/', copy));
+          caches.open(SHELL).then(c => c.put(ROOT, copy));
           return res;
         })
-        .catch(() => caches.match('/'))
+        .catch(() => caches.match(ROOT))
     );
     return;
   }
@@ -84,7 +90,7 @@ self.addEventListener('fetch', event => {
    The service worker receives pushes even when the app is closed — that is the
    whole point of routing them through here rather than the page. */
 self.addEventListener('push', event => {
-  let d = {title: 'RaanuBot', body: '', tag: 'raanu', url: '/'};
+  let d = {title: 'RaanuBot', body: '', tag: 'raanu', url: ROOT};
   try { d = Object.assign(d, event.data ? event.data.json() : {}); } catch (e) {}
   event.waitUntil(
     self.registration.showNotification(d.title, {
@@ -105,7 +111,10 @@ self.addEventListener('push', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  // Resolve against ROOT, not the origin: under a path prefix a bare "/" would
+  // open the analyser's own homepage instead of this dashboard.
+  const url = new URL((event.notification.data && event.notification.data.url) || ROOT,
+                      self.location.href).href;
   // Focus an open window if there is one, rather than opening a second copy.
   event.waitUntil(
     clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
