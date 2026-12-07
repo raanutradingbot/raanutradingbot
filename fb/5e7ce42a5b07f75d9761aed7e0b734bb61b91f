@@ -1,0 +1,21 @@
+RaanuTradingBot.html
+  s_373c128c1b0736::t_2f84ce0468fc36 879,1709
+  s_373c128c1b0736::t_05294d9de3af2e 200-203,1861-1874
+  s_373c128c1b0736::t_1e24b5cedf1c1a 1710-1715,1717,1722-1723
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "fb5e7ce42a5b07f75d9761aed7e0b734bb61b91f",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
