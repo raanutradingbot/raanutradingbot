@@ -197,6 +197,10 @@ tbody tr:hover{background:var(--wash)}
 
 .srow{display:grid;grid-template-columns:150px repeat(4,1fr);gap:10px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line2)}
 .srow:last-child{border-bottom:0}
+/* A strategy with no budget still belongs on this page. Four '—' cells
+   read as broken config; one sentence says why there is nothing to show. */
+.srow .snote{grid-column:2/-1;font-size:11.5px;color:var(--muted);line-height:1.5}
+@media(max-width:700px){.srow .snote{grid-column:1/-1}}
 .sname{font-weight:500;color:var(--head);border-left:2px solid var(--line);padding-left:9px}
 .sk{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 .sv{font-size:13px;color:var(--text);margin-top:2px}
@@ -872,7 +876,7 @@ details .inner{padding:0 18px 16px}
    to the origin and every request 404s. */
 const BASE = location.pathname.replace(/[^/]*$/, '');
 const API  = (location.origin + BASE).replace(/\/$/, '');
-const S = {pos:[], orders:[], cfg:{}, cmp:{}, exit:{}, view:'closed', filt:'all',
+const S = {pos:[], orders:[], cfg:{}, cmp:{}, exit:{}, recs:null, view:'closed', filt:'all',
            // levels the user has collapsed; survives the 30s refresh
            closedDays:new Set(), closedMonths:new Set(), closedStrats:new Set(),
            // the order log groups on its own dates (placed, not closed), so it
@@ -1702,15 +1706,21 @@ function setupRow(r){
 }
 
 function paintCalls(d){
-  const L = d.longs || [], S = d.shorts || [];
+  // Kept so the Strategy page can report S4's validation state from the
+  // server rather than a hardcoded literal. The shorts array used to be
+  // called `S`, which shadowed the shared state object for this whole
+  // function — so it is `SH` now. A top-level `const S` is NOT window.S,
+  // so there was no way to reach past the shadow either.
+  S.recs = d;
+  const L = d.longs || [], SH = d.shorts || [];
   el('nLong').textContent  = L.length ? `${L.length} over ${d.min_score||60}` + (L.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
-  el('nShort').textContent = S.length ? `${S.length} over ${d.min_score||60}` + (S.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
+  el('nShort').textContent = SH.length ? `${SH.length} over ${d.min_score||60}` + (SH.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
 
   el('callLong').innerHTML  = L.length
     ? L.slice(0,CALL_CAP).map(r=>callRow(r,'long')).join('')
     : '<div class="empty">Nothing in a confirmed uptrend over the threshold</div>';
-  el('callShort').innerHTML = S.length
-    ? S.slice(0,CALL_CAP).map(r=>callRow(r,'short')).join('')
+  el('callShort').innerHTML = SH.length
+    ? SH.slice(0,CALL_CAP).map(r=>callRow(r,'short')).join('')
     : '<div class="empty">Nothing in a confirmed downtrend over the threshold</div>';
 
   const U = d.setups || [];
@@ -1848,7 +1858,20 @@ function renderStrategy(){
       <div><div class="sk">Weekly limit</div><div class="sv num">${lims[k]!=null?lims[k]:'—'}</div></div>
       <div><div class="sk">Stop</div><div class="sv num">${atr!=null?atr+'×ATR':'—'}</div></div>
       <div><div class="sk">Profit ladder</div><div class="sv">${e['profit_ladder_'+k]?'On':'Off'}</div></div></div>`;
-  }).join('');
+  }).join('')
+  // S4 has no per-trade cap, no weekly limit and no ladder because it never
+  // places an order — auto_trader.py does not import strategy_short, and that
+  // separation IS the safety property. Omitting the row made the engine look
+  // forgotten; four dashes would have made it look misconfigured.
+  + `<div class="srow">
+      <div class="sname" style="border-left-color:${STRAT.s4.c}">${STRAT.s4.n}</div>
+      <div class="snote"><b style="color:var(--s4)">DISPLAY ONLY</b> —
+        no budget, no weekly limit, no order path, and
+        ${S.recs && S.recs.shorts_validated ? 'validated' : '<b>never backtested</b>'}.
+        It scores short candidates for the Calls page and nothing reads them.
+        A short can lose more than the position, which neither the ATR stops
+        nor the Kelly sizing model.</div>
+    </div>`;
 
   const kv=(k,v)=>`<div class="kv"><span class="mut">${k}</span><b class="num">${v}</b></div>`;
   const atrMode = e.stop_mode==='atr';
