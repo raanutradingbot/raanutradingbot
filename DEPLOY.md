@@ -149,19 +149,37 @@ stock-signal app; that must never be reachable by a script.
 Until this is done, `./deploy-mobile.sh` builds and verifies, then tells you the
 bundle is on your Desktop to upload by hand. Only the account owner can do this.
 
-1. **Play Console → Setup → API access** → link a Google Cloud project
-2. **Create a service account** (it hands you off to Google Cloud) →
-   **Keys → Add key → JSON** → download
-3. Back in **Play Console → Users and permissions**, find the service account
-   and grant it, for `app.raanu.mobile` only:
-   - *Release to testing tracks*
-   - *View app information*
-   Do **not** grant production release rights. The script cannot use them, and
-   an account that cannot do a thing cannot do it by accident.
-4. Move the key somewhere sane:
+Done on 7 Dec 2026; these are the steps as they actually are. Google's old
+**Setup → API access** page is gone — `/api-access` now redirects to the
+console home, and the service account is created in Google Cloud and then
+*invited* into Play as an ordinary user.
+
+Everything below must be done signed in as the **personal** Google account
+(`prakashooty@…`). The `gcloud` CLI on this Mac is authenticated as the work
+account and must never touch this — browser only.
+
+1. **Google Cloud → project `raanubot`** (the same project Firebase/FCM uses,
+   so this app has one Google project, not two) →
+   **APIs and services → enable `androidpublisher.googleapis.com`**
+2. **IAM and admin → Service accounts → Create**: `play-publisher`.
+   No project IAM role — Play permissions are granted in Play Console, not IAM.
+   It becomes `play-publisher@raanubot.iam.gserviceaccount.com`.
+3. On that service account → **Keys → Add key → Create new key → JSON**.
+4. **Play Console → Users and permissions → Invite new users**, with that
+   email. Under *Give permissions for specific apps* pick `app.raanu.mobile`
+   **only**, and tick exactly:
+   - *Release apps to testing tracks*
+   - *View app information* (ticked by default)
+
+   Leave *Release to production* and *Manage testing tracks and edit tester
+   lists* unticked, and leave account admin off. The script cannot use
+   production rights, and an account that cannot do a thing cannot do it by
+   accident.
+5. Move the key somewhere sane:
 
 ```bash
 mkdir -p ~/.secrets && chmod 700 ~/.secrets
+# the download is named after the project, e.g. raanubot-0c4c9d24c419.json
 mv ~/Downloads/<the-key>.json ~/.secrets/play-service-account.json
 chmod 600 ~/.secrets/play-service-account.json
 ```
