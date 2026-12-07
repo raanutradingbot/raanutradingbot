@@ -1,7 +1,7 @@
 {
   "name": "RaanuBot \u2014 Trading Monitor",
   "short_name": "RaanuBot",
-  "description": "Portfolio, P&L, orders and signals for the Raanu trading bot.",
+  "description": "Long and short stock calls from four strategy engines, with the Alpaca paper portfolio behind them.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

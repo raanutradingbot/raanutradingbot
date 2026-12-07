@@ -1,11 +1,16 @@
 <!--
   RaanuTradingBot dashboard — Kite-style, served at /.
 
-  The previous dark dashboard is kept at /legacy (RaanuTradingBot.legacy.html)
-  because it still carries controls this one does not: editable exit-rule
-  inputs, the PIN gate, per-signal Execute, the equity chart, and the S2/S3
-  scan streams. Port them here as they are needed rather than reinstating that
-  page wholesale.
+  What this app is FOR: the calls it produces — long (S1/S2/S3) and short (S4),
+  side by side. Calls is therefore the nav's first entry and the page the app
+  opens on. Everything else here exists to answer "and how is that going?":
+  the portfolio behind the calls, the orders they became, the logs.
+
+  The old dark dashboard that used to live at /legacy is gone. It carried
+  controls this one still lacks — editable exit-rule inputs, per-signal
+  Execute, the equity chart and the S2/S3 scan streams. Those are worth
+  porting here when they are needed; they are not worth a second dashboard
+  drifting out of step with this one.
 
   The brief was "too much on each page", so the guiding rule is one job per
   page. Seven sections became five: Positions was folded into Dashboard (it
@@ -19,7 +24,7 @@
 -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>RaanuTradingBot</title>
+<title>RaanuBot — long and short calls</title>
 <!-- PWA. viewport-fit=cover above is what makes env(safe-area-inset-bottom)
      report a real value on notched iPhones, which the bottom tab bar needs. -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -641,8 +646,8 @@ details .inner{padding:0 18px 16px}
   <div class="hwrap">
     <div class="logo"><img src="icons/mark.png" alt="" width="34" height="34"><span class="wm">Raanu<b>Bot</b></span></div>
     <nav id="nav">
-      <a data-p="dash" class="on"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></i><span class="lb">Dashboard</span></a>
-      <a data-p="calls"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></i><span class="lb">Calls</span></a>
+      <a data-p="calls" class="on"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></i><span class="lb">Calls</span></a>
+      <a data-p="dash"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></i><span class="lb">Dashboard</span></a>
       <a data-p="orders"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span class="lb">Orders</span></a>
       <a data-p="signals"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-6M22 18v-9"/></svg></i><span class="lb">Signals</span></a>
       <a data-p="alerts"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 003.4 0"/></svg></i><span class="lb">Alerts</span></a>
@@ -658,7 +663,7 @@ details .inner{padding:0 18px 16px}
 
 <main>
   <!-- ─────────── DASHBOARD ─────────── -->
-  <section class="page on" id="p-dash">
+  <section class="page" id="p-dash">
     <div class="strip hero">
       <div class="stat"><div class="k">Portfolio value</div><div class="v num" id="pv">—</div><div class="s" id="pvs">&nbsp;</div></div>
       <div class="stat"><div class="k">Day's P&amp;L</div><div class="v num" id="day">—</div><div class="s">Since previous close</div></div>
@@ -718,7 +723,7 @@ details .inner{padding:0 18px 16px}
   </section>
 
   <!-- ─────────── CALLS (BUY + SHORT) ─────────── -->
-  <section class="page" id="p-calls">
+  <section class="page on" id="p-calls">
     <h2>Live calls <em id="callNote">buy and short candidates, refreshed from the daily engines</em></h2>
 
     <div class="callbar">
@@ -956,6 +961,14 @@ function go(p){
   syncDayBar();
 }
 document.getElementById('nav').onclick = e => { const a=e.target.closest('a'); if(a) go(a.dataset.p); };
+
+/* Calls is what this app is for, so it is where it opens. The markup marks the
+   section `on`, but renderCalls()/callsPoll() run only inside go() — arriving
+   without entering through go() would show the page empty. An unknown hash
+   falls back to calls rather than leaving every section hidden.
+   go() is NOT called here: it fetches, and the token gate must come first. */
+const PAGES = ['calls','dash','orders','signals','alerts','strategy','logs'];
+const FIRST_PAGE = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'calls';
 el('clearLog').onclick = ()=>{ el('log').innerHTML=''; };
 
 /* Alerts: notifications from the last 48h. Android drops a notification the
@@ -2019,17 +2032,17 @@ el('tokenSave').onclick = () => {
   setToken(t);
   el('tokenGate').style.display='none';
   el('tokenInput').value='';
+  go(FIRST_PAGE);
   load().then(()=>logLine('Dashboard loaded','ok'));
 };
 el('tokenInput').addEventListener('keydown', e=>{ if(e.key==='Enter') el('tokenSave').click(); });
-
-if(location.hash) go(location.hash.slice(1));
 
 // Ask before the first request rather than after a wall of failed panels. If
 // the server has no token configured the probe succeeds and the gate never shows.
 (async () => {
   const probe = await fetch(API+'/api/health', {headers: authHeaders()}).catch(()=>null);
   if(probe && probe.status === 401){ askForToken(); return; }
+  go(FIRST_PAGE);
   load().then(()=>logLine('Dashboard loaded','ok'));
 })();
 setInterval(() => { if(el('tokenGate').style.display!=='flex') load(); }, 30000);

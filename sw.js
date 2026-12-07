@@ -13,7 +13,7 @@
  * icons — so the app opens instantly and works as an installed app rather than
  * a browser tab that needs a connection to show anything at all.
  */
-const SHELL = 'raanu-shell-v7';   // v7: works under a path prefix
+const SHELL = 'raanu-shell-v8';   // v8: manifest description changed
 /* The app is not always at the origin root — behind the analyser's Caddy it
    is served from /raanu/. sw.js sits beside index, so "./" from its own URL
    is the app root. Every "/" below used to be hardcoded, which under a prefix

@@ -2513,18 +2513,6 @@ def pwa_icon(name: str):
                         headers={"Cache-Control": "public, max-age=604800"})
 
 
-@app.get("/legacy")
-def legacy_dashboard():
-    """The previous dark dashboard. Retained because it still has controls the
-    new one does not: editable exit-rule inputs, the PIN gate, per-signal
-    Execute, the equity chart and the S2/S3 scan streams. Reach for it when you
-    need one of those; everything else lives at /."""
-    p = HERE / "RaanuTradingBot.legacy.html"
-    if not p.exists():
-        return JSONResponse({"error": "RaanuTradingBot.legacy.html not found."}, status_code=404)
-    return FileResponse(p)
-
-
 @app.get("/")
 def root():
     html_path = HERE / "RaanuTradingBot.html"
