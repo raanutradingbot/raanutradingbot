@@ -785,8 +785,10 @@ details .inner{padding:0 18px 16px}
             best, against SPY's +65.42% and Sharpe 0.89), positive in the first half and negative
             in the second — the same signature as S1 and S2. It wins 64.3% of trades and still
             loses to the index. The exit it was designed with (<code>close &gt; SMA5</code>) does
-            not exist in this project's exit engine, and the config closest to it is the worst of
-            the four. Shown for comparison only; no order path reads it.</li>
+            now <em>is</em> implemented (<code>SIGNAL_EXIT_SMA_S5</code>, off by default), and with
+            it S5 improves a lot — alpha −4.00% → +1.24%, return +21% → +38% — but still earns
+            +11.27% alpha in the first half and <b>−7.66%</b> in the second, and still trails SPY.
+            Shown for comparison only; no order path reads it.</li>
         <li><b>A setup is not a call.</b> The screens below are the daily-close rules from the
             <code>day-trader-skill</code> repo. They say a pattern is present, nothing more —
             that repo makes no backtested profitability claim, and these have not been through

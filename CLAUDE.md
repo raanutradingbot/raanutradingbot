@@ -358,13 +358,34 @@ signature of no persistent edge rather than of a setting that needs tuning.
 
 Three things not to lose:
 
-1. ⚠️ **The variant closest to the DESIGNED strategy is the worst one.** The
-   source exits on `close > SMA(5)`, a 2-5 day hold. Under ATR stops the
-   median hold is 11-13 days — not the intended trade at all. The only config
-   that holds ~4 days is the 3% fixed stop, and it is the single worst result
-   (alpha −10.37%, −19.85% in the second half). The exit this project *can*
-   run distorts the strategy; the exit nearest the one it *wants* performs
-   worst.
+1. ⚠️ **CORRECTED — its own exit rule is a large improvement.** The run
+   above could only test S5's entry under *this project's* exits. It
+   concluded that the config closest to the real holding period (3% stop,
+   ~4-day hold) was the worst, which was wrong about the cause: a 4-day hold
+   produced by a tight STOP is not the same trade as a 4-day hold produced by
+   MEAN REVERSION. `signal_exit_sma` was then added to `backtest.py` and
+   `profit_monitor.py`, and `--signal-exit-sma 5` shows:
+
+   ```
+     AS DESIGNED (SMA5 exit, no stop)    ret  +1.92%  ALPHA -3.66%  Sharpe -3.96  hold 4d
+     SMA5 exit + 3.0x ATR stop           ret +37.79%  ALPHA +1.24%  Sharpe  0.61  hold 4d
+     CONTROL (3.0x ATR, no signal exit)  ret +21.25%  ALPHA -4.00%  Sharpe  0.25  hold 13d
+   ```
+
+   Alpha goes **-4.00% -> +1.24%** and the holding period finally matches the
+   design. It was never the short hold that hurt; it was exiting on a stop
+   instead of on the signal.
+
+   ⚠️ The "no stop" row is **confounded** and is not the fair reading of the
+   source. Position size is derived from the stop distance
+   (`qty = equity x risk% / (entry - stop)`), so a 50xATR stop gives roughly
+   1% positions — hence beta 0.03 and maxDD 0.87%. That row measures tiny
+   positions, not the strategy. The middle row is the fair test.
+
+   ⚠️ **It still fails the split.** The best config is alpha +11.27%
+   (Sharpe 1.42) first half, **-7.66%** (Sharpe -0.27) second, and +37.79%
+   still trails SPY's +65.42% at a worse Sharpe. The exit changes the
+   magnitude, not the verdict.
 
 2. ⚠️ **64.3% win rate, and it still loses to the index.** The 3.0×ATR config
    wins 64.3% with payoff 0.65. This is the **second** instance in this
@@ -626,6 +647,20 @@ raised by taking profits earlier, and you pay for every point. Expectancy
 (`p × avgWin − q × avgLoss`) is the number that decides profitability. The
 highest-win-rate configuration ever tested here (68.0%, 4.0×ATR on S2) *lost
 money*.
+
+**Signal exit (`SIGNAL_EXIT_SMA_S*`, default 0 = off everywhere).** The first
+exit here that is not a price DISTANCE from entry: leave when the close gets
+back above SMA(n). It exists only because S5's source rule exits on
+`close > SMA(5)` and cannot be expressed as a distance — without it S5 could
+only ever be measured with somebody else's exit, and that measurement was
+wrong about why it failed (see the S5 section).
+
+⚠️ It is **off for every strategy** unless a variable is set, it is checked
+**after** every loss-limiting rule so a stop, trail, ladder or crash can never
+be pre-empted by it, and `_sma_close()` returns None rather than a partial
+average when fewer than n bars come back. S5 has no order path at all, so the
+rule is **inert in production today** — it is here so the strategy is
+testable, not so it trades.
 
 **Exits only run while the market is open.** When closed, `current_price` is the
 last close, so a trail can fire on a move that already happened; the resulting
@@ -989,6 +1024,11 @@ TRAIL_PCT=2.5               # used when TRAIL_MODE=pct
 HARD_TAKE_PROFIT_PCT=0      # Optional hard TP ceiling; 0 = disabled (let the trail ride)
 TAKE_PROFIT_PCT=5.0         # Legacy — now only the fallback for TRAIL_ACTIVATE_PCT
 DAILY_CRASH_PCT=8.0         # exit on a single-session drop this large
+SIGNAL_EXIT_SMA=0           # signal exit: leave when close > SMA(n). 0 = off
+SIGNAL_EXIT_SMA_S1=0        # off for every strategy that has an order path;
+SIGNAL_EXIT_SMA_S2=0        #   S1/S2/S3 earned their ATR exits and keep them
+SIGNAL_EXIT_SMA_S3=0
+SIGNAL_EXIT_SMA_S5=0        # S5's designed exit is 5; it has no order path
 
 # Position sizing (kelly.py)
 KELLY_FRACTION=0.25         # Quarter Kelly

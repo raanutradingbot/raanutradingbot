@@ -57,6 +57,27 @@ _exit_config = {
     "trail_pct":           float(os.getenv("TRAIL_PCT", "2.5")),
     "hard_take_profit_pct": float(os.getenv("HARD_TAKE_PROFIT_PCT", "0")),
     "daily_crash_pct":     float(os.getenv("DAILY_CRASH_PCT", "8.0")),
+    # SIGNAL exit — leave when the close gets back above SMA(n). PER STRATEGY,
+    # and 0 (off) for every strategy that has one today.
+    #
+    # This is the first exit here that is not a price DISTANCE from entry. It
+    # exists only because S5's rule (sermelo/algotrader) exits on
+    # `close > SMA(5)` and cannot be expressed as a distance, so without it S5
+    # can never be run as designed — only as S5-with-somebody-else's-exit,
+    # which backtest.py measured and which performed WORSE the closer it got
+    # to the real holding period.
+    #
+    # ⚠️ DEFAULT 0 EVERYWHERE, DELIBERATELY. S1/S2/S3 earned their exit rules
+    # from the ATR work in this file; nothing here changes for them unless
+    # someone sets a variable. And S5 has no order path at all
+    # (auto_trader.py does not import strategy5), so no live position can
+    # currently be tagged s5 — this rule is inert in production today and is
+    # here so the strategy is testable, not so it trades.
+    "signal_exit_sma":     int(os.getenv("SIGNAL_EXIT_SMA", "0")),
+    "signal_exit_sma_s1":  int(os.getenv("SIGNAL_EXIT_SMA_S1", "0")),
+    "signal_exit_sma_s2":  int(os.getenv("SIGNAL_EXIT_SMA_S2", "0")),
+    "signal_exit_sma_s3":  int(os.getenv("SIGNAL_EXIT_SMA_S3", "0")),
+    "signal_exit_sma_s5":  int(os.getenv("SIGNAL_EXIT_SMA_S5", "0")),
     "check_interval":      int(os.getenv("PROFIT_CHECK_SEC", "300")),
 }
 
@@ -301,6 +322,23 @@ async def _get_account() -> dict:
         return r.json()
 
 
+async def _sma_close(symbol: str, period: int) -> Optional[float]:
+    """Simple moving average of the last `period` daily closes, or None.
+
+    Returns None rather than a partial average when fewer than `period` bars
+    come back — a 3-bar "SMA5" is a different number, and exiting on it would
+    be exiting on a rule nobody tested. Asks for extra calendar days because
+    weekends and holidays are not trading days.
+    """
+    if period < 1:
+        return None
+    bars = await _fetch_daily_bars(symbol, days=period * 3 + 10)
+    closes = [float(b["c"]) for b in (bars or []) if b.get("c") is not None]
+    if len(closes) < period:
+        return None
+    return sum(closes[-period:]) / period
+
+
 async def _fetch_daily_bars(symbol: str, days: int) -> list[dict]:
     """
     Daily bars from the Alpaca data API.
@@ -362,6 +400,18 @@ def strategy_for(symbol: str) -> str:
     except Exception:
         pass
     return "unknown"
+
+
+def signal_exit_sma_for(strategy: str) -> int:
+    """SMA period for the signal exit, per strategy. 0 = disabled.
+
+    Mirrors stop_atr_mult_for(). "unknown" falls through to the shared key,
+    which is 0 — so an unattributable position can never acquire a signal
+    exit by accident. CLAUDE.md requires the "unknown" fallback to equal the
+    S1 values; both are 0 here, and the self-test asserts it.
+    """
+    v = _exit_config.get(f"signal_exit_sma_{strategy}")
+    return int(v) if v else int(_exit_config.get("signal_exit_sma") or 0)
 
 
 def stop_atr_mult_for(strategy: str) -> float:
@@ -533,6 +583,19 @@ async def monitor_loop():
                             f"Profit ladder — banking +{pct:.2f}% "
                             f"(peak +{peak_pct:.2f}% locked in +{floor:.1f}%)"
                         )
+
+            # ── signal exit (S5 only, and off by default) ────────────────
+            # Placed AFTER every loss-limiting rule on purpose: a stop, a
+            # trail, a ladder or a crash must never be pre-empted by a
+            # "we're back above the mean" exit. This can only ever end a
+            # trade that none of those wanted to end.
+            if not reason:
+                sma_n = signal_exit_sma_for(strategy)
+                if sma_n > 0:
+                    sma = await _sma_close(symbol, sma_n)
+                    if sma and current > sma:
+                        reason = (f"Signal exit — close ${current:.2f} back above "
+                                  f"SMA{sma_n} ${sma:.2f} (+{pct:.2f}%)")
 
             if not reason and DAILY_CRASH_PCT > 0:
                 prev_close = await _get_prev_close(symbol)

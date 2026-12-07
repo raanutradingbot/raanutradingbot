@@ -85,6 +85,21 @@ class ExitConfig:
     daily_crash_pct: float = 8.0        # 0 = disabled
     max_hold_days: int = 0              # 0 = no time stop
 
+    # SIGNAL exit: leave when the close gets back above SMA(n). 0 = disabled.
+    #
+    # This is the first exit here that is not a price DISTANCE from entry, and
+    # it exists because S5's source rule (sermelo/algotrader) exits on
+    # `close > SMA(5)` and cannot be expressed any other way. Without it the
+    # only S5 results possible are of S5-with-somebody-else's-exit, which is a
+    # different strategy — the 3 Dec run measured exactly that and the config
+    # closest to the real one scored worst.
+    #
+    # Decided on the close, FILLED AT THE NEXT OPEN: the same convention
+    # entries use here and the same one the source uses. Filling at the close
+    # that triggered it would be a fill at a price you only knew once the bar
+    # was over.
+    signal_exit_sma: int = 0
+
     # Profit ladder: once PEAK gain reaches X%, never give back below Y%.
     # [(5,2),(10,6),...]. Empty list disables it.
     profit_ladder: list = field(default_factory=list)
@@ -97,6 +112,8 @@ class ExitConfig:
             t = f"trail {self.trail_atr_mult:.1f}xATR @+{self.trail_activate_atr:.1f}ATR"
         else:
             t = f"trail {self.trail_pct:.1f}% @+{self.trail_activate_pct:.1f}%"
+        if self.signal_exit_sma > 0:
+            t += f" | signal exit SMA{self.signal_exit_sma}"
         return f"stop {s} | {t}"
 
 
@@ -242,6 +259,27 @@ def _price_frames(universe: list[str], years: int) -> dict[str, pd.DataFrame]:
     return out
 
 
+_EXIT_SMA_CACHE: dict = {}
+
+
+def _exit_sma(prices: dict, ticker: str, period: int):
+    """SMA(period) of closes for one ticker, computed once and reused.
+
+    Cached because simulate() is called dozens of times by the sweeps and
+    recomputing a rolling mean per ticker per config would dominate the run.
+    """
+    key = (id(prices), ticker, period)
+    hit = _EXIT_SMA_CACHE.get(key)
+    if hit is None:
+        df = prices.get(ticker)
+        if df is None:
+            hit = {}
+        else:
+            hit = pd.to_numeric(df["Close"], errors="coerce").rolling(period).mean()
+        _EXIT_SMA_CACHE[key] = hit
+    return hit
+
+
 def simulate(sig: dict, prices: dict[str, pd.DataFrame],
              exits: ExitConfig, pf: PortfolioConfig) -> dict:
     """Replay cached signals through a portfolio under one exit configuration."""
@@ -278,7 +316,18 @@ def simulate(sig: dict, prices: dict[str, pd.DataFrame],
 
             exit_price = exit_reason = None
 
-            if low <= stop_price:
+            # A signal exit flagged at YESTERDAY's close fills at today's open,
+            # before any of today's intrabar rules can fire. If the market
+            # gapped below the stop overnight the stop still wins — it was
+            # breached first, and at the open, not at the stop price.
+            if pos.pop("exit_pending", False):
+                o_px = float(bar["Open"])
+                if o_px <= stop_price:
+                    exit_price, exit_reason = o_px, "stop_gap"
+                else:
+                    exit_price, exit_reason = o_px, "signal"
+
+            if exit_price is None and low <= stop_price:
                 exit_price, exit_reason = stop_price, "stop"
 
             if exit_price is None and exits.hard_take_profit_pct > 0:
@@ -320,6 +369,15 @@ def simulate(sig: dict, prices: dict[str, pd.DataFrame],
 
             if exit_price is None and exits.max_hold_days > 0 and pos["days"] >= exits.max_hold_days:
                 exit_price, exit_reason = close, "time_stop"
+
+            # Signal exit: the close is back above SMA(n), so flag it and
+            # leave at tomorrow's open. The SMA is computed from closes up to
+            # and including today — no lookahead; today's close is known when
+            # the decision is made.
+            if exit_price is None and exits.signal_exit_sma > 0:
+                sma = _exit_sma(prices, ticker, exits.signal_exit_sma).get(date)
+                if sma is not None and not pd.isna(sma) and close > float(sma):
+                    pos["exit_pending"] = True
 
             pos["prev_close"] = close
 
@@ -728,6 +786,14 @@ def main() -> None:
                     help="ATR multiple for the stop (default: ExitConfig default). "
                          "The documented S3 result uses 3.0 — without this flag the "
                          "default run tested a config nobody chose.")
+    ap.add_argument("--signal-exit-sma", type=int, default=0,
+                    help="exit when the close gets back above SMA(n), filled at "
+                         "the next open. 0 = off. S5's source rule uses 5; it is "
+                         "the only way to test S5 as it was actually designed.")
+    ap.add_argument("--no-stop", action="store_true",
+                    help="disable the stop and the trail entirely. S5's source "
+                         "runs with atr_mult 50, i.e. no stop — pair this with "
+                         "--signal-exit-sma 5 to reproduce it.")
     ap.add_argument("--sweep-atr", action="store_true", help="compare stop rules")
     ap.add_argument("--sweep-rank", action="store_true",
                     help="does the SCORE carry information? sweeps the score bar "
@@ -826,6 +892,29 @@ def main() -> None:
             ("3.0x ATR", ExitConfig(stop_mode="atr", stop_atr_mult=3.0,
                                     trail_mode="atr", trail_activate_atr=2.0, trail_atr_mult=1.5)),
         ]
+
+        # With --signal-exit-sma the question is no longer "which stop?" but
+        # "does the strategy's OWN exit change the answer?". A grid of four
+        # stops cannot ask that; these three can, because the entry is held
+        # fixed and only the exit moves.
+        if args.signal_exit_sma > 0:
+            k = args.signal_exit_sma
+            candidates = [
+                (f"AS DESIGNED — SMA{k} exit, no stop",
+                 ExitConfig(stop_mode="atr", stop_atr_mult=50.0, trail_mode="off",
+                            daily_crash_pct=0.0, signal_exit_sma=k)),
+                (f"SMA{k} exit + 3.0x ATR stop",
+                 ExitConfig(stop_mode="atr", stop_atr_mult=3.0, trail_mode="off",
+                            daily_crash_pct=0.0, signal_exit_sma=k)),
+                ("CONTROL — 3.0x ATR stop, no signal exit",
+                 ExitConfig(stop_mode="atr", stop_atr_mult=3.0,
+                            trail_mode="atr", trail_activate_atr=2.0,
+                            trail_atr_mult=1.5)),
+            ]
+        elif args.no_stop:
+            candidates = [("no stop, no trail",
+                           ExitConfig(stop_mode="atr", stop_atr_mult=50.0,
+                                      trail_mode="off", daily_crash_pct=0.0))]
         spy = _benchmark_frame(args.years)
         print(f"stability check — does the config work in BOTH halves?")
         print(f"  max_positions={pf.max_positions}   (rf {args.risk_free}%)\n")

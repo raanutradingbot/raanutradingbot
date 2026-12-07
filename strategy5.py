@@ -86,13 +86,34 @@ is positive in the first half and negative in the second** — the same
 signature as S1 and S2, and the signature of no persistent edge rather than
 of a setting that needs tuning.
 
-⚠️ **The variant closest to the DESIGNED strategy is the worst one.** The
-source exits on `close > SMA(5)`, a 2-5 day hold. Under the ATR stops the
-median hold is 11-13 days, nothing like the intended trade. The only config
-that holds for 4 days is the 3% fixed stop — and it is the single worst
-result here (alpha -10.37%, and -19.85% in the second half). So the exit this
-project *can* run distorts the strategy, and the exit nearest to the one it
-*wants* performs worst. Both halves of that are bad news for S5.
+⚠️ **CORRECTED 7 Dec 2026 — the designed exit was then implemented.** The
+first run above could only test S5's entry under *this project's* exits,
+and concluded that the config closest to the real holding period (the 3%
+stop, ~4-day hold) was the worst. That was wrong about the cause. A 4-day
+hold produced by a tight STOP is not the same trade as a 4-day hold produced
+by MEAN REVERSION, and `backtest.py --signal-exit-sma 5` now shows the
+difference:
+
+      AS DESIGNED (SMA5 exit, no stop)   ret  +1.92%  ALPHA -3.66%  Sharpe -3.96  hold 4d
+      SMA5 exit + 3.0x ATR stop          ret +37.79%  ALPHA +1.24%  Sharpe  0.61  hold 4d
+      CONTROL (3.0x ATR, no signal exit) ret +21.25%  ALPHA -4.00%  Sharpe  0.25  hold 13d
+
+Its own exit rule is a **large improvement**: alpha -4.00% -> +1.24%, return
++21% -> +38%, and the holding period finally matches the design. So the
+earlier sentence is retracted: it is not the short hold that hurt, it was
+exiting on a stop instead of on the signal.
+
+⚠️ The "no stop" row is confounded and is NOT the best reading of the source.
+Position size here is derived from the stop distance
+(`qty = equity x risk% / (entry - stop)`), so a 50xATR stop yields roughly
+1% positions — beta 0.03, maxDD 0.87%. That row measures microscopic
+positions, not the strategy. The middle row is the fair test of the rule.
+
+⚠️ **AND IT STILL FAILS THE SPLIT.** The best configuration is alpha +11.27%
+(Sharpe 1.42) in the first half and **-7.66%** (Sharpe -0.27) in the second,
+and +37.79% still trails SPY's +65.42% at a worse Sharpe (0.61 vs 0.89). The
+exit rule changes the magnitude, not the verdict: first-half edge, second-half
+loss, the same signature as S1 and S2. `VALIDATED` stays False.
 
 ⚠️ **64.3% win rate, and it still loses to the index.** The 3.0xATR config
 wins 64.3% of trades with a payoff of 0.65. CLAUDE.md already records that
