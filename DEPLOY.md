@@ -10,7 +10,7 @@ PrakashAnalyser, in that project's `docker compose` stack behind its Caddy.
 |---|---|
 | Host | `92.5.14.100` (= `prakashanalyser.duckdns.org`) |
 | SSH | `ssh -i ~/.ssh/oracle-prakash.key ubuntu@92.5.14.100` — user is **`ubuntu`**, not `opc` |
-| Stack | `docker compose` + Caddy, owned by the **prakashanalyser** repo |
+| Stack | `docker compose` + Caddy at **`~/app`** on the box, owned by the **prakashanalyser** repo |
 | Image | this repo's `Dockerfile` |
 
 ### Two routes, one container, one Caddy
@@ -43,6 +43,11 @@ context, and give it the `.env`:
 cd ~ && git clone https://github.com/raanutradingbot/raanutradingbot.git
 cd raanutradingbot && cp /path/to/your/.env .env    # never in git
 ```
+
+⚠️ **The analyser's stack is at `~/app`, not `~/prakashanalyser`.** The repo is
+called prakashanalyser; the directory on the box is not. `deploy-oracle.sh`
+now detects it (and takes `ANALYSER_DIR` to override), but every path below is
+the real one.
 
 In the **prakashanalyser** repo, add the service to `docker-compose.yml`:
 
@@ -85,11 +90,25 @@ the Next.js app. Order matters — the catch-all must come last.
 
 ### Deploying a change
 
+One command, run on the box — it pulls, rebuilds, reloads Caddy and checks
+both routes:
+
+```bash
+cd ~/raanutradingbot && ./deploy-oracle.sh
+```
+
+By hand, if you want the steps apart:
+
 ```bash
 ssh -i ~/.ssh/oracle-prakash.key ubuntu@92.5.14.100
 cd ~/raanutradingbot && git pull
-cd ~/prakashanalyser && docker compose up -d --build raanu
+cd ~/app && docker compose up -d --build raanu && docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 ```
+
+⚠️ `docker compose up -d caddy` alone does **not** reload Caddy: the service
+definition has not changed, so an already-running container is left alone, and
+the Caddyfile is a read-only bind mount. Reload it explicitly or the route you
+just added never goes live.
 
 Check it landed:
 
@@ -116,7 +135,7 @@ Built the image and ran it behind a real Caddy doing the same
   XHR went to `/raanu/api/...`
 - container healthy, `data_dir=/data`, `persistent=true`, caches on the volume
 
-What is **not** verified is the box itself — nobody has run this on Oracle.
+Since verified on the box itself: deployed 7 Dec 2026, both routes 200.
 
 ## Android app — one command
 

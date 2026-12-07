@@ -15,7 +15,21 @@
 
 set -euo pipefail
 
-ANALYSER="${ANALYSER_DIR:-$HOME/prakashanalyser}"
+# The analyser's compose stack. It is NOT at ~/prakashanalyser — on the box it
+# lives at ~/app, and hardcoding the repo's name sent the first real run of
+# this script straight into "No analyser checkout" before it did anything.
+# So: honour ANALYSER_DIR, else pick the first candidate that actually holds
+# both a compose file and a Caddyfile, else fall back so the error below can
+# still name a path.
+ANALYSER="${ANALYSER_DIR:-}"
+if [ -z "$ANALYSER" ]; then
+  for _cand in "$HOME/app" "$HOME/prakashanalyser" "$HOME/analyser"; do
+    if [ -f "$_cand/docker-compose.yml" ] && [ -f "$_cand/Caddyfile" ]; then
+      ANALYSER="$_cand"; break
+    fi
+  done
+  ANALYSER="${ANALYSER:-$HOME/app}"
+fi
 BOT="${BOT_DIR:-$HOME/raanutradingbot}"
 REPO="https://github.com/raanutradingbot/raanutradingbot.git"
 RAANU_DOMAIN="${RAANU_DOMAIN:-raanu.duckdns.org}"
