@@ -1,0 +1,33 @@
+profit_monitor.py
+  s_373c128c1b0736::t_d63a5be70d2970 60-80,405-414
+  s_373c128c1b0736::t_c28f3f7cb04dcb 325-341,587-598
+  s_373c128c1b0736::t_bcb3268afc21bd 415-416,599
+strategy5.py
+  s_373c128c1b0736::t_5d2a08e3337d63 89-116
+CLAUDE.md
+  s_373c128c1b0736::t_e2f8ce4dc4ee60 361-388,651-664,1027-1031
+RaanuTradingBot.html
+  s_373c128c1b0736::t_a8076f21e7236b 788-791
+backtest.py
+  s_373c128c1b0736::t_647257189d21d6 88-102,115-116
+  s_373c128c1b0736::t_715a7b2772df68 262-282,319-330,373-380
+  s_373c128c1b0736::t_a2cecc1c88f14a 789-796
+  s_373c128c1b0736::t_e2d9d5820562c5 895-917
+  s_373c128c1b0736::t_6508926173632d 381
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "811c6fea1573695a612aefcc354394fcdea840c0",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
