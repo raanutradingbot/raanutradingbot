@@ -639,6 +639,16 @@ details .inner{padding:0 18px 16px}
   padding:3px 6px;margin:2px 3px 0 0;border:1px solid var(--line);
   border-radius:4px;color:var(--muted);white-space:nowrap}
 .crow .ctags{margin-top:4px}
+/* Plan + replayed odds. Monospace so the three prices line up down a column,
+   which is how you compare one call with the next. */
+.crow .cplan{font:400 10.5px/1.6 'IBM Plex Mono',monospace;margin-top:5px;
+  color:var(--muted);border-top:1px dashed var(--line);padding-top:5px}
+.crow .cplan .k{display:inline-block;min-width:38px;color:var(--head);
+  font-weight:600;letter-spacing:.04em}
+.crow .cplan .stop{color:var(--red)}
+.crow .cplan .tgt{color:var(--green)}
+.crow .cplan .lean{color:var(--head)}
+.crow .cplan .warnish{color:var(--warn)}
 </style>
 
 <div id="dayBar"><span class="lbl">Day&#39;s P&amp;L</span><b id="dayBarV">—</b></div>
@@ -761,6 +771,13 @@ details .inner{padding:0 18px 16px}
         <li><b>Short calls are unvalidated and display only.</b> S4 has never been through
             <code>backtest.py</code>. There is no short order path: a short can lose more than
             the position, which neither the ATR stops nor the Kelly sizing model.</li>
+        <li><b>The plan's stop is real; its target is a yardstick.</b> Each buy call shows
+            the stop <code>profit_monitor.py</code> would actually place (per-strategy ×ATR,
+            floored at 1.5%, capped at 25%) and then replays the stock's own past bars
+            thousands of times. But the <em>target</em> is a fixed 2R used only to compare
+            calls — the live exit <b>trails</b> and has no fixed target, so "target first 18%"
+            is not "this makes 2R 18% of the time". Bars are also drawn independently, so the
+            replay has no volatility clustering and knows nothing about earnings or news.</li>
         <li><b>A setup is not a call.</b> The screens below are the daily-close rules from the
             <code>day-trader-skill</code> repo. They say a pattern is present, nothing more —
             that repo makes no backtested profitability claim, and these have not been through
@@ -1655,6 +1672,46 @@ const UNI_KEY = 'raanu.callsUniverse';
 let callUni = localStorage.getItem(UNI_KEY) || 'ndx100';
 let callTimer = null, callBusy = false;
 
+/* Where the trade would get out, and the replayed odds of getting there.
+
+   The STOP is profit_monitor.py's live rule (per-strategy xATR, floored at
+   1.5% and capped at 25%), so it is the stop the bot would really place.
+
+   The TARGET IS NOT. It is a fixed 2R yardstick for comparing one call with
+   another; the live exit engine TRAILS (arms at +2xATR, gives back 1.5xATR)
+   and runs a profit ladder on S1/S2 but deliberately not on S3. So "target
+   first 18%" is NOT "this makes 2R 18% of the time" — the trail books most
+   winners well below 2R. The label says yardstick for that reason; do not
+   shorten it to "target".
+
+   Long side only. tradeplan.py is long-only and S4 has no order path. */
+function planBlock(r, side){
+  if(side === 'short') return '';
+  const pl = r.plan, od = r.odds;
+  if(!pl) return r.plan_reason
+    ? `<div class="cplan"><span class="k">PLAN</span><span class="warnish">no plan — ${r.plan_reason.replace(/_/g,' ')}</span></div>`
+    : '';
+  const line = `<div class="cplan"><span class="k">PLAN</span>`
+    + `${money(pl.entry)} → <span class="stop">${money(pl.stop)}</span>`
+    + ` <span style="opacity:.75">(−${pl.stop_pct}%, ${pl.stop_basis})</span>`
+    + ` → <span class="tgt">${money(pl.target)}</span>`
+    + ` <span style="opacity:.75">(+${pl.target_pct}%, ${pl.target_r}R yardstick)</span></div>`;
+  if(!od) return line;
+  // avg R is NOT the stop rate read backwards: unresolved paths score from
+  // their close, so it can sit well above −1 with a high stop rate.
+  const avg = (od.avg_r >= 0 ? '+' : '') + Number(od.avg_r).toFixed(2);
+  const odds = `<div class="cplan" style="border-top:0;padding-top:1px">`
+    + `<span class="k">ODDS</span>`
+    + `tgt <span class="tgt">${(od.p_target*100).toFixed(0)}%</span>`
+    + ` · stop <span class="stop">${(od.p_stop*100).toFixed(0)}%</span>`
+    + ` · neither ${(od.p_neither*100).toFixed(0)}%`
+    + ` · avg ${avg}R`
+    + `<br><span class="lean">${od.head}</span>`
+    + ` <span style="opacity:.75">— break-even needs ${(od.breakeven_share*100).toFixed(0)}% of resolved, got ${(od.share*100).toFixed(0)}%</span>`
+    + `</div>`;
+  return line + odds;
+}
+
 function callRow(r, side){
   const sym = r.ticker || '—';
   const nm  = r.name && r.name !== sym ? `<div class="csub">${r.name}</div>` : '';
@@ -1672,6 +1729,7 @@ function callRow(r, side){
       ${(r.setup_labels||[]).length
         ? `<div class="ctags">${r.setup_labels.map(t=>`<span class="setup">${t}</span>`).join('')}</div>`
         : ''}
+      ${planBlock(r, side)}
     </div>
     <div>
       <div class="cnum" style="color:${side==='short'?'var(--s4)':'var(--green)'}">${r.score}</div>

@@ -57,6 +57,8 @@ Concretely, in this project:
 ├── strategy3.py           ← S3 leader-dip engine (Bollinger + MACD mean reversion)
 ├── strategy_short.py      ← S4 breakdown-short engine (DISPLAY ONLY, UNVALIDATED)
 ├── setups.py             ← day-trader-skill daily screens (DISPLAY ONLY, UNVALIDATED)
+├── tradeplan.py           ← entry/stop/target for a call (stop imported from profit_monitor)
+├── timemachine.py         ← replays a plan over resampled past bars (DISPLAY ONLY)
 ├── backtest.py            ← Walk-forward backtester (signal cache + fast sim)
 ├── kelly.py               ← Kelly Criterion position sizing (Quarter Kelly)
 ├── datadir.py             ← Resolves the persistent state dir (volume / local / tmp)
@@ -371,6 +373,87 @@ of Calls stays S4. No order path reads any of it.
 gates and the failure paths.
 
 ---
+
+## 🎲 Trade Plans & Replayed Odds — tradeplan.py + timemachine.py
+
+Ported 7 Dec 2026 from the **Exit Planner** and **Time Machine** in
+[day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) (MIT),
+the same repo `setups.py` came from. Every buy call on the Calls page now
+carries where the trade would get out, and the odds of getting there.
+
+`python3 tradeplan.py` and `python3 timemachine.py` each run an offline
+self-test (20 and 18 assertions); neither needs the network or the broker.
+
+### The stop is real. The target is not.
+
+| | source | here | why |
+|---|---|---|---|
+| Entry | opening-range breakout level | **last daily close** | the bot buys at market in the 09:35/11:00 slot, so the real fill is the next session. The close is the only bar that was known when the signal fired. |
+| Stop | opening-range midpoint | **`profit_monitor.py`'s own rule** | an opening range does not exist on daily bars, and the stop that matters is the one the exit engine will really place |
+| Target | 2R | **2R** | kept — but see the warning |
+
+`tradeplan.py` **imports** `stop_atr_mult_for()`, `STOP_MIN_PCT` and
+`STOP_MAX_PCT` from `profit_monitor.py` rather than re-reading the env. One
+source of truth: changing `STOP_ATR_MULT_S3` moves the displayed plan too. The
+self-test asserts the two agree across every strategy (`s1/s2/s3/unknown`) and
+five ATR values — **if that test ever fails, the page is advertising a trade
+the bot would not place.**
+
+⚠️ **THE LIVE TRADE DOES NOT EXIT AT 2R, SO THE ODDS ARE A YARDSTICK.**
+`profit_monitor.py` trails (arms +2.0×ATR, gives back 1.5×ATR), runs a profit
+ladder on S1/S2 but **not** S3, and has a −8% crash rule. None of that is a
+fixed target. "Target first 18%" is **not** "this makes 2R 18% of the time" —
+the trail books most winners well below 2R, and the ladder is precisely why
+S3's return **fell** 33.89% → 22.34% when it was switched on. The UI says
+"2R yardstick" for this reason; do not shorten it to "target".
+
+### What `timemachine.py` does
+
+Resamples whole past bars — `(high, low, close)` as ratios to that bar's
+previous close, drawn independently with replacement — and walks 4000 paths
+forward 20 trading days. Faithful to the source: the **stop is checked before
+the target in the same bar** (a bar touching both is a stop, the same tie-break
+`backtest.py` uses), a stop scores **−1R exactly even when it gapped straight
+through**, paths keep walking after they resolve, and the verdict compares
+against the break-even share **1/(1+R), not 50%** — at 2R the target only has
+to come first a third of the time to break even.
+
+Changed, and stated in the module rather than hidden: daily bars and a horizon
+in days (S3's median hold is 11); **no time-of-day pooling**, because a daily
+bar has no 09:35/15:55 slot; the **overnight gap IS included**, which makes
+this port stricter about stop risk than the source, not looser; and **no
+historical re-run**, because `backtest.py` already does that properly with a
+walk-forward and a both-halves split — a second, weaker version would only
+invite the two to disagree.
+
+### Three things not to lose
+
+1. **⚠️ Most replays resolve NEITHER side.** At these ATR-scaled distances a
+   20-day horizon leaves 48–65% of paths unresolved in live output (a 13.7%
+   stop and a 27% target on NXPI left 65%). The resolved share is therefore a
+   minority of the sample, and `avg_r` is doing much of the work.
+
+2. **⚠️ `avg_r` is NOT the stop rate read backwards.** Unresolved paths score
+   `(close − entry) / risk`, so a few survivors that drifted up carry large
+   positive R. A replay with **92% stops reported `avg_r` −0.28, not −0.92**.
+   Both self-tests pin this, one deterministically.
+
+3. **⚠️ The odds are a new number, and a new number is not a ranking.** The
+   whole lesson of `--sweep-rank` is that a plausible-looking score **did not
+   rank** — its high-conviction names underperformed its marginal ones. `edge_pp`
+   has had no such test, so sorting or filtering calls by it would repeat the
+   exact mistake, with less evidence. The page does not sort by it.
+
+**Display only. No order path reads either module.** `auto_trader.py` imports
+neither, and the plan is not passed to `kelly.py`, which sizes from the trade
+log. Long side only: `tradeplan.py` refuses a non-long plan, and S4 rows carry
+no plan at all.
+
+⚠️ **It says nothing about whether the setup is any good.** It takes the entry,
+stop and target as given and replays price — a strategy with no edge still gets
+odds out of it. Bars are drawn independently, so there is **no volatility
+clustering and no trend persistence**: a real selloff is autocorrelated and
+this is not, and it cannot know about an earnings date, a halt or a headline.
 
 ## 🖥 Live Calls — /api/recommendations + the Calls tab
 
@@ -1122,6 +1205,8 @@ git push
 - [x] Strategy stamped into `client_order_id` — attribution survives a log wipe
 - [x] S4 breakdown-short engine + Live Calls tab (buy + short, display only)
 - [x] A broker auth failure returns 502, not 401 — see the gotcha below
+- [x] Trade plans + replayed odds on every buy call (`tradeplan.py`,
+      `timemachine.py`) — stop imported from the exit engine, display only
 
 ## 🔲 Pending / Next Steps
 - [ ] **Beat the benchmark.** S3 is the first strategy to survive the

@@ -779,6 +779,8 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
     from strategy3 import score_from_df_s3
     from strategy_short import score_from_df_short, VALIDATED as SHORT_VALIDATED
     from setups import detect_setups, VALIDATED as SETUPS_VALIDATED
+    from tradeplan import plan as build_plan, TARGET_R
+    from timemachine import replay as replay_trade
 
     universe_label, universe = resolve_universe(universe_key)
     bench = benchmark_return_3m()
@@ -845,6 +847,30 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                     r["name"] = get_ticker_name(ticker)
                     if r.get("atr_pct") is None:
                         r["atr_pct"] = atr_fallback
+
+                    # Where the trade would get out, and the replayed odds of
+                    # it. Built here because `df` is only in scope inside this
+                    # chunk loop; ~1.6ms per call against a ~35s build.
+                    #
+                    # The stop is profit_monitor.py's own rule, so the plan
+                    # describes the trade the bot would actually place. The
+                    # target is a 2R yardstick and the live exit TRAILS — the
+                    # odds are for comparing calls, not a forecast of the fill.
+                    try:
+                        pl = build_plan(r.get("price"), r.get("atr_pct"), strat)
+                        r["plan"] = pl if pl.get("ok") else None
+                        r["plan_reason"] = None if pl.get("ok") else pl.get("reason")
+                        if pl.get("ok"):
+                            od = replay_trade(df, pl["entry"], pl["stop"],
+                                              pl["target"])
+                            r["odds"] = od if od.get("ok") else None
+                            r["odds_reason"] = None if od.get("ok") else od.get("reason")
+                        else:
+                            r["odds"], r["odds_reason"] = None, None
+                    except Exception as e:
+                        log.debug(f"[recs] plan/odds {ticker}: {e}")
+                        r["plan"] = r["odds"] = None
+
                     longs.append(r)
 
             try:
@@ -896,6 +922,10 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
         "setups": setups,
         "setups_validated": bool(SETUPS_VALIDATED),
         "setups_executable": False,
+        # The replayed odds are for a FIXED target at this many R. The live
+        # exit engine trails and never uses a fixed target, so the UI has to
+        # say so next to every number it draws from them.
+        "plan_target_r": TARGET_R,
     }
 
 
