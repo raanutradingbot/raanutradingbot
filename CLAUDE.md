@@ -381,7 +381,7 @@ hiding one side makes the book look one-directional when it is not. On
 5 Dec 2026 the first run returned **170 longs and 66 shorts** simultaneously.
 
 - **ONE batch download feeds all four scorers.** Calling `find_top_picks` +
-  `_s2` + `_s3` separately would pull the same 472 tickers from Yahoo four
+  `_s2` + `_s3` separately would pull the same 463 tickers from Yahoo four
   times for one view. Full build: ~35s. Cached: ~30ms.
 - **Refresh is lazy, not a loop.** The first request past `REC_TTL_SEC`
   (default 900) rebuilds under an `asyncio.Lock`; everyone else is served the
@@ -647,7 +647,7 @@ exactly that.
 
 ## 🔭 Scanner — scanner.py
 **Strategy-driven, not brute-force.** The scanner screens a single curated,
-liquid **quality universe** (`FALLBACK_UNIVERSE`, **472** tickers) and only
+liquid **quality universe** (`FALLBACK_UNIVERSE`, **463** scanned) and only
 surfaces stocks that pass our strategy — those
 in a **confirmed uptrend**. It does NOT scan the entire Alpaca universe
 (thousands of illiquid names the strategy would never trade); a big scan is
@@ -669,7 +669,7 @@ longer used for scanning — kept only for reference.
 
 **Note:** All tickers are US-listed and directly executable on Alpaca.
 
-### Universe composition (472)
+### Universe composition (472 curated, 463 scanned)
 - ~395 large/mid-cap quality names + sector ETFs (the original list)
 - **+77 high-beta / momentum names** — crypto miners (HIVE, MARA, RIOT, CLSK,
   CIFR, WULF, IREN, CORZ, BTDR, MSTR), AI/quantum (BBAI, IONQ, RGTI, QBTS,
@@ -683,6 +683,33 @@ of the 77 exceed 5%. They are only viable with ATR-scaled stops and risk-based
 sizing. In backtest the expansion **helped** under a 2.5×ATR stop (+6.38% vs
 -0.04%) and **hurt** under the old 3% stop (-32.10% vs -22.19%). Do not revert
 to fixed-percentage stops while these are in the universe.
+
+### ⚠️ Quarantine — 9 names Yahoo will not serve (7 Dec 2026)
+
+`scanner.QUARANTINED` holds tickers that cannot be scored, and
+`FALLBACK_UNIVERSE` is the curated list **minus** that dict: 472 curated, 463
+scanned. Checked across two yfinance code paths and two periods — each
+returned 0–2 daily bars where AAPL returned 251 (1y) and 501 (2y).
+
+    BK    0 bars        EQR   1 bar, last 2026-08-17    ROKU  2 bars, last 2026-11-09
+    CTRA  0 bars        AVB   2 bars, last 2026-10-05   TECH  2 bars, last 2026-12-01
+    EA    1 bar,        WBD   1 bar, last 2026-10-05    AES   2 bars, last 2026-12-04
+          last 2026-08-04
+
+**Quarantined, not deleted, because WHY was never established.** The last bars
+fall on different dates, which looks like per-name corporate actions rather
+than one Yahoo outage — but several of these are large and liquid, and Yahoo
+dropping a symbol is not the same as the company being gone. A cross-check
+against Stooq was attempted and returned a bot-check page for every symbol,
+AAPL included, so it settled nothing. Restoring one is deleting a line.
+
+Before this they were skipped **in silence** — every scorer discards an empty
+DataFrame — so the universe advertised 472 and scored 463 with nothing to show
+for the gap. Nothing was broken; nothing was visible either.
+
+⚠️ The backtest records elsewhere in this file say *472 tickers* and must stay
+that way: they record what was actually run, in Aug 2023 – Aug 2026, when
+those names still had data.
 
 **Ticker names:** `get_ticker_name()` bulk-loads symbol → company name from
 Alpaca `/v2/assets` (cached). It previously read `_universe_names`, which was

@@ -411,6 +411,41 @@ FALLBACK_UNIVERSE = [
 ]
 
 
+# ── Quarantine ───────────────────────────────────────────────────────────────
+# Tickers Yahoo will not serve enough history to score. Checked 7 Dec 2026 over
+# two yfinance code paths (batch_download and Ticker.history) and two periods:
+# each returned 0-2 daily bars where AAPL returned 251 (1y) and 501 (2y). The
+# last bar each one does have is a DIFFERENT date, which is the signature of
+# per-name corporate actions rather than one Yahoo outage.
+#
+# They are quarantined, not deleted, and the reason is honesty about what is
+# known: a name here cannot be scored, but WHY was not established. Several are
+# large and liquid, and Yahoo dropping a symbol is not the same as the company
+# being gone. Deleting the lines would have thrown away both the list and the
+# evidence; this way restoring one is removing a line, and re-checking the set
+# is one scan.
+#
+# Before this they were simply skipped in silence — an empty DataFrame is
+# discarded by every scorer — so the universe advertised 472 names and scored
+# 463. Nothing was wrong; nothing was visible either.
+QUARANTINED = {
+    "BK":   "0 bars (1y and 2y) on 7 Dec 2026",
+    "CTRA": "0 bars (1y and 2y) on 7 Dec 2026",
+    "EA":   "1 bar, last 2026-08-04",
+    "EQR":  "1 bar, last 2026-08-17",
+    "AVB":  "2 bars, last 2026-10-05",
+    "WBD":  "1 bar, last 2026-10-05",
+    "ROKU": "2 bars, last 2026-11-09",
+    "TECH": "2 bars, last 2026-12-01",
+    "AES":  "2 bars, last 2026-12-04",
+}
+
+# The scanned universe is the curated list minus the quarantine. Order is kept
+# so the list above stays the thing you edit.
+_CURATED_FULL = FALLBACK_UNIVERSE
+FALLBACK_UNIVERSE = [t for t in _CURATED_FULL if t not in QUARANTINED]
+
+
 def find_top_picks(n: int = 3, max_stocks: Optional[int] = None) -> list[dict]:
     """
     Auto-trader scan — uses the curated FALLBACK_UNIVERSE (~500 stocks) for speed

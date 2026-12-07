@@ -738,7 +738,7 @@ details .inner{padding:0 18px 16px}
     <div class="callbar">
       <button class="btn" id="callRefresh">Refresh now</button>
       <span class="chip on" data-uni="ndx100">Nasdaq-100</span>
-      <span class="chip" data-uni="all">Curated 472</span>
+      <span class="chip" data-uni="all">Curated 463</span>
       <span class="fresh" id="callFresh"><span class="dot busy"></span>Loading…</span>
       <span style="flex:1"></span>
       <span class="chip mut" id="callBench">—</span>
@@ -1644,7 +1644,7 @@ async function renderOutcomes(){
    evidence contradicts as a priority list. */
 const CALL_CAP = 12;
 // Nasdaq-100 by default. It is ~1/5 the tickers, so a cold scan is ~7s rather
-// than ~35s, and it is the universe actually being watched. The curated 472 is
+// than ~35s, and it is the universe actually being watched. The curated 463 is
 // still one click away because every backtest figure in CLAUDE.md was measured
 // on it — the two are not interchangeable as evidence.
 const UNI_KEY = 'raanu.callsUniverse';
@@ -1874,7 +1874,7 @@ function renderStrategy(){
     kv('Mode', ((S.health.mode)||'—').toUpperCase()) +
     kv('Min signal score', c.min_signal_score??'—') +
     kv('Scans', '03:30 ET · 09:35 ET · 11:00 ET') +
-    kv('Universe', '472 curated') +
+    kv('Universe', '463 scanned of 472 curated') +
     kv('Position sizing', 'min(strategy cap, 10% free cash)') +
     // Surfaced because a non-persistent state dir silently breaks strategy
     // attribution, the weekly limit and Kelly's sample.

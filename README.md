@@ -25,7 +25,8 @@ at minimum `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `API_READ_TOKEN` and
 
 ## What it does
 
-Four scoring engines run over a curated 472-ticker universe of liquid US names:
+Four scoring engines run over a curated universe of liquid US names (472 listed,
+463 scanned — see the quarantine note in `CLAUDE.md`):
 
 | | | side |
 |---|---|---|
