@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # deploy-oracle.sh — run ON the Oracle box, from anywhere.
 #
-# Adds RaanuTradingBot to the PrakashAnalyser docker compose stack and mounts
-# it at https://<domain>/raanu/ behind the analyser's existing Caddy and
-# certificate.
+# Adds RaanuTradingBot to the PrakashAnalyser docker compose stack and serves
+# it behind the analyser's existing Caddy, on two routes:
+#   https://$RAANU_DOMAIN/          — its own subdomain, its own free cert
+#   https://<analyser-domain>/raanu/ — the original path route, kept alive
+# The path route stays because a PWA installed from it would break if the URL
+# vanished, and an extra route costs nothing.
 #
 # The analyser is LIVE on this box. Every edit here is backed up, the Caddy
 # config is validated BEFORE anything is reloaded, and a failed validation
@@ -15,6 +18,7 @@ set -euo pipefail
 ANALYSER="${ANALYSER_DIR:-$HOME/prakashanalyser}"
 BOT="${BOT_DIR:-$HOME/raanutradingbot}"
 REPO="https://github.com/raanutradingbot/raanutradingbot.git"
+RAANU_DOMAIN="${RAANU_DOMAIN:-raanu.duckdns.org}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
@@ -138,6 +142,19 @@ print("  /raanu route added ahead of the catch-all")
 PY
 fi
 
+# Its own subdomain, as a second site block. Skipped when the name does not
+# resolve here: Caddy would then fail ACME on every reload and burn Let's
+# Encrypt rate limits for a host that is not ours.
+if grep -q "^${RAANU_DOMAIN}" Caddyfile; then
+  echo "  $RAANU_DOMAIN block already present"
+elif ! getent hosts "$RAANU_DOMAIN" >/dev/null 2>&1; then
+  echo "  $RAANU_DOMAIN does not resolve — skipping its site block"
+else
+  [ -f "Caddyfile.bak-$STAMP" ] || cp Caddyfile "Caddyfile.bak-$STAMP"
+  printf '\n%s {\n\treverse_proxy raanu:8000\n}\n' "$RAANU_DOMAIN" >> Caddyfile
+  echo "  $RAANU_DOMAIN block added"
+fi
+
 # Validate BEFORE reloading. A bad Caddyfile takes the analyser's HTTPS down.
 if ! docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
       caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
@@ -164,14 +181,15 @@ sleep 12
 DOMAIN="$(grep -m1 -oE '^[a-z0-9.-]+\.[a-z]{2,}' Caddyfile || echo localhost)"
 echo "  domain: $DOMAIN"
 docker compose ps raanu
-code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "https://$DOMAIN/raanu/" || echo 000)
-echo "  GET https://$DOMAIN/raanu/  -> $code"
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "https://$RAANU_DOMAIN/" || echo 000)
+echo "  GET https://$RAANU_DOMAIN/  -> $code"
+echo "  GET https://$DOMAIN/raanu/  -> $(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "https://$DOMAIN/raanu/" || echo 000)  (path route)"
 echo "  GET https://$DOMAIN/        -> $(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://$DOMAIN/" || echo 000)  (analyser must still be 200)"
 
 if [ "$code" = "200" ]; then
-  say "Done — https://$DOMAIN/raanu/"
+  say "Done — https://$RAANU_DOMAIN/  (also https://$DOMAIN/raanu/)"
   echo "  Check persistence:"
-  echo "    curl -s https://$DOMAIN/raanu/api/health -H \"Authorization: Bearer \$API_READ_TOKEN\" | python3 -m json.tool"
+  echo "    curl -s https://$RAANU_DOMAIN/api/health -H \"Authorization: Bearer \$API_READ_TOKEN\" | python3 -m json.tool"
   echo "  state.data_dir must read /data and state.persistent must be true."
 else
   echo

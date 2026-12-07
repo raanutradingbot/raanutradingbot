@@ -13,12 +13,21 @@ PrakashAnalyser, in that project's `docker compose` stack behind its Caddy.
 | Stack | `docker compose` + Caddy, owned by the **prakashanalyser** repo |
 | Image | this repo's `Dockerfile` |
 
-### One domain, one path — no second subdomain
+### Two routes, one container, one Caddy
 
-It is served at **`https://prakashanalyser.duckdns.org/raanu/`**, on the
-analyser's existing domain and certificate. Caddy strips the `/raanu` prefix
-before forwarding, so the FastAPI app still sees ordinary `/api/...` paths and
-needs no `root_path`.
+It is served at **`https://raanu.duckdns.org/`** — its own free DuckDNS
+subdomain with its own free Let's Encrypt certificate, both issued by the
+same Caddy that already fronts the analyser.
+
+The original path route **`https://prakashanalyser.duckdns.org/raanu/`** is
+deliberately kept working. A PWA installed from it would break if the URL
+disappeared, and a second route in the same Caddy costs nothing. Note the two
+are separate origins, so a browser treats them as two independent installs.
+
+On the path route Caddy strips the `/raanu` prefix before forwarding, so the
+FastAPI app always sees ordinary `/api/...` paths and needs no `root_path` on
+either route. The dashboard puts the prefix back itself, deriving it from
+`location.pathname`, which is why the same container serves both unchanged.
 
 ⚠️ **The trailing slash is required.** `BASE` in the dashboard is derived from
 `location.pathname`, so `/raanu` (no slash) resolves to the origin root and
@@ -56,6 +65,10 @@ and add the two routes INSIDE the existing domain block in `Caddyfile`,
 leaving its `reverse_proxy app:3000` as the last/catch-all handler:
 
 ```
+raanu.duckdns.org {
+	reverse_proxy raanu:8000
+}
+
 prakashanalyser.duckdns.org {
 	redir /raanu /raanu/ 308
 	handle_path /raanu/* {
@@ -81,7 +94,7 @@ cd ~/prakashanalyser && docker compose up -d --build raanu
 Check it landed:
 
 ```bash
-curl -s https://prakashanalyser.duckdns.org/raanu/api/health \
+curl -s https://raanu.duckdns.org/api/health \
   -H "Authorization: Bearer $API_READ_TOKEN" | python3 -m json.tool
 ```
 
