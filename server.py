@@ -761,6 +761,9 @@ def _load_recs(universe: str) -> Optional[dict]:
     return None
 
 
+class _NoPlan(Exception):
+    """A plan was deliberately not built, with a reason — not a failure."""
+
 def _build_recommendations(universe_key: str = "ndx100") -> dict:
     """
     Screen the curated universe once and score every ticker on all four
@@ -778,6 +781,8 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
     from strategy2 import score_from_df_s2
     from strategy3 import score_from_df_s3
     from strategy_short import score_from_df_short, VALIDATED as SHORT_VALIDATED
+    from strategy5 import (score_from_df_s5, VALIDATED as S5_VALIDATED,
+                           EXIT_RULE_AVAILABLE as S5_EXIT_OK)
     from setups import detect_setups, VALIDATED as SETUPS_VALIDATED
     from tradeplan import plan as build_plan, TARGET_R
     from timemachine import replay as replay_trade
@@ -834,6 +839,9 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                 (score_from_df,    "uptrend",    "s1"),
                 (score_from_df_s2, "stage2",     "s2"),
                 (score_from_df_s3, "leader_dip", "s3"),
+                # S5 is in this loop so it is scored off the same batch
+                # download, but it is NOT executable — see below.
+                (score_from_df_s5, "snapback",   "s5"),
             ):
                 try:
                     r = scorer(ticker, df, bench_ret_3m=bench)
@@ -843,7 +851,11 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                 if r.get("ok") and r.get(gate) and r.get("score", 0) >= REC_MIN_SCORE:
                     r["strategy"] = strat
                     r["side"] = "long"
-                    r["executable"] = True
+                    # S5 has no order path: auto_trader.py does not import
+                    # strategy5, and the exit it was designed with
+                    # (close > SMA5, a signal) does not exist in
+                    # profit_monitor.py at all.
+                    r["executable"] = (strat != "s5")
                     r["name"] = get_ticker_name(ticker)
                     if r.get("atr_pct") is None:
                         r["atr_pct"] = atr_fallback
@@ -857,6 +869,13 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                     # target is a 2R yardstick and the live exit TRAILS — the
                     # odds are for comparing calls, not a forecast of the fill.
                     try:
+                        if strat == "s5":
+                            # Deliberately no plan. The plan's stop is
+                            # profit_monitor.py's ATR rule, and S5's real exit
+                            # is a signal (close > SMA5) that the exit engine
+                            # cannot run. Drawing an ATR plan here would show
+                            # a trade this project cannot actually take.
+                            raise _NoPlan("exit_rule_unavailable")
                         pl = build_plan(r.get("price"), r.get("atr_pct"), strat)
                         r["plan"] = pl if pl.get("ok") else None
                         r["plan_reason"] = None if pl.get("ok") else pl.get("reason")
@@ -867,6 +886,10 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                             r["odds_reason"] = None if od.get("ok") else od.get("reason")
                         else:
                             r["odds"], r["odds_reason"] = None, None
+                    except _NoPlan as why:
+                        r["plan"] = r["odds"] = None
+                        r["plan_reason"] = str(why)
+                        r["odds_reason"] = None
                     except Exception as e:
                         log.debug(f"[recs] plan/odds {ticker}: {e}")
                         r["plan"] = r["odds"] = None
@@ -926,6 +949,12 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
         # exit engine trails and never uses a fixed target, so the UI has to
         # say so next to every number it draws from them.
         "plan_target_r": TARGET_R,
+        # S5 snapback (RSI(2) mean reversion). Same bar as S4 and the setups:
+        # neither the walk-forward nor the both-halves split has been run, so
+        # the screen must never present it as tested.
+        "s5_validated": bool(S5_VALIDATED),
+        "s5_executable": False,
+        "s5_exit_rule_available": bool(S5_EXIT_OK),
     }
 
 

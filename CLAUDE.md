@@ -56,6 +56,7 @@ Concretely, in this project:
 ├── strategy2.py           ← S2 breakout engine (Minervini stage-2 / VCP)
 ├── strategy3.py           ← S3 leader-dip engine (Bollinger + MACD mean reversion)
 ├── strategy_short.py      ← S4 breakdown-short engine (DISPLAY ONLY, UNVALIDATED)
+├── strategy5.py           ← S5 RSI(2) snapback (DISPLAY ONLY — TESTED AND FAILED)
 ├── setups.py             ← day-trader-skill daily screens (DISPLAY ONLY, UNVALIDATED)
 ├── tradeplan.py           ← entry/stop/target for a call (stop imported from profit_monitor)
 ├── timemachine.py         ← replays a plan over resampled past bars (DISPLAY ONLY)
@@ -305,6 +306,96 @@ inline off the shared batch download. A second entry point would be dead code
 and a second thing to keep in step.
 
 ---
+
+## 📉 Strategy 5 — strategy5.py ("Snapback") — DISPLAY ONLY, **TESTED AND FAILED**
+
+Added 7 Dec 2026 at the user's request, from
+[sermelo/algotrader](https://github.com/sermelo/algotrader)'s
+`RsiReversionStrategy`. **Not a port.** That repo has **no LICENSE file** —
+its README says educational/research use and its HF Data Library data is
+CC-BY-4.0 *"not for trading"*. `setups.py` could be a port because
+day-trader-skill is MIT; this cannot be. The rule implemented is the public
+textbook one (2-period RSI oversold inside the 200-day trend, Connors-style),
+written against this project's own helpers. **Do not paste code from that
+repo into this one.**
+
+| Gate | Rule |
+|---|---|
+| TREND | `close > SMA(200)` — mean reversion below the long trend is a falling knife |
+| FLUSHED | **Wilder RSI(2) < 10** — an almost binary 1-3 day event |
+| (no confirmation) | it buys the falling bar; S3's MACD turn has no equivalent here |
+
+Scoring: trend integrity 24, the flush 34, pullback depth 18, below the 5-day
+mean 12, capitulation volume 12, **minus 8** for still making lower lows. That
+last one is a **penalty, not a filter** — the source has no confirmation step,
+and filtering here would quietly evaluate a different, better-looking strategy
+than the one under test. Below SMA200 the score is capped at
+`TREND_SCORE_CAP` (45), as S3 does.
+
+**Wilder RSI, reused from `setups.py`.** At period 2 the gap between Wilder's
+smoothing and the simple rolling mean in `strategy.py`/`strategy3.py` reaches
+**62 points** on the module's own random-walk test — a different indicator
+entirely, not a rounding difference. The self-test asserts that gap.
+
+### ⚠️ The backtest result — it failed, and `VALIDATED=False` means *failed*
+
+Unlike S4 and `setups.py`, where `VALIDATED = False` means "not yet tested",
+S5 went through `backtest.py --robustness` (3y, 462 tickers, 10,991 raw
+signals over 756 scan days) and did not survive it:
+
+```
+CONTROL — SPY buy & hold: +65.42%   maxDD 18.76%   Sharpe 0.89
+
+  3% fixed  ret  -5.38%  ALPHA -10.37%  Sharpe -0.34   1st +16.44% / 2nd -19.31%
+  8% fixed  ret +21.54%  ALPHA  -4.48%  Sharpe  0.25   1st +27.90% / 2nd  -5.45%
+  2.5x ATR  ret +17.39%  ALPHA  -5.72%  Sharpe  0.17   1st +15.94% / 2nd  +1.26%
+  3.0x ATR  ret +21.25%  ALPHA  -4.00%  Sharpe  0.25   1st +21.45% / 2nd  -0.03%
+```
+
+**Negative alpha at every stop setting**, and every one positive in the first
+half and negative in the second — the same signature as S1 and S2, and the
+signature of no persistent edge rather than of a setting that needs tuning.
+
+Three things not to lose:
+
+1. ⚠️ **The variant closest to the DESIGNED strategy is the worst one.** The
+   source exits on `close > SMA(5)`, a 2-5 day hold. Under ATR stops the
+   median hold is 11-13 days — not the intended trade at all. The only config
+   that holds ~4 days is the 3% fixed stop, and it is the single worst result
+   (alpha −10.37%, −19.85% in the second half). The exit this project *can*
+   run distorts the strategy; the exit nearest the one it *wants* performs
+   worst.
+
+2. ⚠️ **64.3% win rate, and it still loses to the index.** The 3.0×ATR config
+   wins 64.3% with payoff 0.65. This is the **second** instance in this
+   project of a high win rate losing money (the first: 68.0% at 4.0×ATR on
+   S2). Expectancy, not win rate.
+
+3. ⚠️ **Firing more is not an edge.** S5 produced 10,991 raw signals where S3
+   is far more selective. It is the faster and less selective of the two
+   mean-reversion engines, and the extra signals bought nothing.
+
+### ⚠️ Its exit rule does not exist in this project
+
+`EXIT_RULE_AVAILABLE = False`. The source exits on a **signal**
+(`close > SMA(5)`) and runs with effectively no stop (`atr_mult` 50).
+`profit_monitor.py` has only price-distance rules: an ATR stop, an ATR trail
+and a ladder. So S5 as designed **cannot be run end-to-end here**, and the
+numbers above test the ATR-exit variant — a different strategy. Resolving
+this means adding a signal-exit path to `profit_monitor.py`; accepting the
+ATR exit instead is not the same strategy, which is exactly what finding 1
+above measures.
+
+**Display only.** `auto_trader.py` does not import `strategy5`, every S5 row
+carries `executable: false`, and the Calls page deliberately draws **no trade
+plan** for S5 — an ATR plan would show a trade this project cannot take.
+`/api/recommendations` returns `s5_validated` and `s5_exit_rule_available`.
+
+**Why keep it at all?** As a comparison column, and as the record of a
+negative result. The repo's own authors reported *"No edge found"* across 778
+configurations with no statistically significant alpha; this is the same
+conclusion reached independently on this project's own universe and
+backtester. Deleting it would mean the next person has to re-derive that.
 
 ## 🔎 Daily Screens — setups.py (ported from day-trader-skill)
 
@@ -1204,6 +1295,7 @@ git push
 - [x] Per-strategy cash shares, so execution order no longer decides allocation
 - [x] Strategy stamped into `client_order_id` — attribution survives a log wipe
 - [x] S4 breakdown-short engine + Live Calls tab (buy + short, display only)
+- [x] S5 RSI(2) snapback engine — tested, **failed the split**, display only
 - [x] A broker auth failure returns 502, not 401 — see the gotcha below
 - [x] Trade plans + replayed odds on every buy call (`tradeplan.py`,
       `timemachine.py`) — stop imported from the exit engine, display only

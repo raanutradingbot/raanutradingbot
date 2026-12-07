@@ -47,6 +47,7 @@ import pandas as pd
 from strategy import batch_download, score_from_df, ema
 from strategy2 import score_from_df_s2
 from strategy3 import score_from_df_s3
+from strategy5 import score_from_df_s5
 
 log = logging.getLogger("raanu.backtest")
 
@@ -186,8 +187,10 @@ def build_signals(strategy: str, universe: list[str], years: int,
     start_i = max(WARMUP_BARS, len(calendar) - years * 252)
     scan_dates = calendar[start_i::scan_every]
 
-    scorer = {"s2": score_from_df_s2, "s3": score_from_df_s3}.get(strategy, score_from_df)
-    gate   = {"s2": "stage2", "s3": "leader_dip"}.get(strategy, "uptrend")
+    scorer = {"s2": score_from_df_s2, "s3": score_from_df_s3,
+              "s5": score_from_df_s5}.get(strategy, score_from_df)
+    gate   = {"s2": "stage2", "s3": "leader_dip",
+              "s5": "snapback"}.get(strategy, "uptrend")
 
 
     signals: dict[str, list] = {}
@@ -711,7 +714,7 @@ def print_stats(label: str, s: dict) -> None:
 # ──────────────────────────────── CLI ────────────────────────────────────────
 def main() -> None:
     ap = argparse.ArgumentParser(description="RaanuTradingBot backtester")
-    ap.add_argument("--strategy", default="s1", choices=["s1", "s2", "s3"])
+    ap.add_argument("--strategy", default="s1", choices=["s1", "s2", "s3", "s5"])
     ap.add_argument("--years", type=int, default=3)
     ap.add_argument("--min-score", type=int, default=60)
     ap.add_argument("--scan-every", type=int, default=1)

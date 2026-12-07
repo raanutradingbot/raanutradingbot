@@ -58,7 +58,7 @@
   --green:#2f9e44; --red:#ec4a1e;
   /* S3 moves off violet — it would now be indistinguishable from the accent.
      Blue is free precisely because the accent stopped being blue. */
-  --s1:#2f9e44; --s2:#f0a02e; --s3:#2f80ed; --s4:#d6336c;
+  --s1:#2f9e44; --s2:#f0a02e; --s3:#2f80ed; --s4:#d6336c; --s5:#8b5cf6;
   --hover:#efe7fc; --btn-off:#cabbe8;
   --shadow:rgba(105,65,198,.06); --shadow-lg:rgba(105,65,198,.12);
 }
@@ -79,7 +79,7 @@
   --text:#c5bdd6; --head:#f2eefa; --muted:#8a819e;
   --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
   --green:#3ecf6a; --red:#ff6a4d;
-  --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595;
+  --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595; --s5:#a78bfa;
   --hover:#241d38; --btn-off:#3a3350;
   --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
 }
@@ -91,7 +91,7 @@
     --text:#c5bdd6; --head:#f2eefa; --muted:#8a819e;
     --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
     --green:#3ecf6a; --red:#ff6a4d;
-    --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595;
+    --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595; --s5:#a78bfa;
     --hover:#241d38; --btn-off:#3a3350;
     --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
   }
@@ -778,6 +778,15 @@ details .inner{padding:0 18px 16px}
             calls — the live exit <b>trails</b> and has no fixed target, so "target first 18%"
             is not "this makes 2R 18% of the time". Bars are also drawn independently, so the
             replay has no volatility clustering and knows nothing about earnings or news.</li>
+        <li><b>S5 was tested and it failed. It cannot be traded.</b> The RSI(2) snapback
+            rule came from the <code>sermelo/algotrader</code> repo, whose own README headline
+            is <em>"No edge found"</em>. Run through <code>backtest.py --robustness</code> here
+            on 7 Dec 2026 it returned <b>negative alpha at every stop setting</b> (−4.00% at its
+            best, against SPY's +65.42% and Sharpe 0.89), positive in the first half and negative
+            in the second — the same signature as S1 and S2. It wins 64.3% of trades and still
+            loses to the index. The exit it was designed with (<code>close &gt; SMA5</code>) does
+            not exist in this project's exit engine, and the config closest to it is the worst of
+            the four. Shown for comparison only; no order path reads it.</li>
         <li><b>A setup is not a call.</b> The screens below are the daily-close rules from the
             <code>day-trader-skill</code> repo. They say a pattern is present, nothing more —
             that repo makes no backtested profitability claim, and these have not been through
@@ -950,6 +959,7 @@ async function action(path, opts){
 
 const STRAT = {s1:{n:'S1 Pullback',s:'S1',c:'var(--s1)'}, s2:{n:'S2 Breakout',s:'S2',c:'var(--s2)'},
                s3:{n:'S3 Leader Dip',s:'S3',c:'var(--s3)'}, s4:{n:'S4 Breakdown',s:'S4',c:'var(--s4)'},
+               s5:{n:'S5 Snapback',s:'S5',c:'var(--s5)'},
                manual:{n:'Manual',s:'MAN',c:'var(--muted)'}};
 const sof = o => STRAT[(o.strategy||'').toLowerCase()] ? (o.strategy||'').toLowerCase() : '';
 // Strategy groups sort in strategy order, not alphabetically; anything
@@ -1687,6 +1697,11 @@ let callTimer = null, callBusy = false;
    Long side only. tradeplan.py is long-only and S4 has no order path. */
 function planBlock(r, side){
   if(side === 'short') return '';
+  // S5 deliberately has no plan. Its designed exit is a SIGNAL
+  // (close > SMA5) and profit_monitor.py has no signal-exit path, so an
+  // ATR plan here would draw a trade this project cannot actually take.
+  if((r.strategy||'') === 's5') return `<div class="cplan"><span class="k">PLAN</span>`
+    + `<span class="warnish">none — S5's exit rule (close &gt; SMA5) is not implemented in the exit engine</span></div>`;
   const pl = r.plan, od = r.odds;
   if(!pl) return r.plan_reason
     ? `<div class="cplan"><span class="k">PLAN</span><span class="warnish">no plan — ${r.plan_reason.replace(/_/g,' ')}</span></div>`
