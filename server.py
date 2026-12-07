@@ -34,7 +34,8 @@ US_EAST = ZoneInfo("US/Eastern")
 
 # ---------- CONFIG ----------
 HERE = Path(__file__).parent
-load_dotenv(HERE / ".env", override=False)  # no-op on Railway; env vars come from dashboard
+load_dotenv(HERE / ".env", override=False)  # local dev only; in the container
+                                            # the env_file supplies these
 from datadir import state_path, data_dir
 _DATA_DIR = data_dir()
 PICKS_CACHE = state_path("last_picks.json")
@@ -929,8 +930,8 @@ _LOCKOUT_SEC = 900          # 15 minutes
 
 
 def _client_ip(request: Request) -> str:
-    # Railway terminates TLS upstream, so request.client is the proxy. The first
-    # X-Forwarded-For entry is the caller.
+    # Caddy terminates TLS in front of this container, so request.client is the
+    # proxy. The first X-Forwarded-For entry is the caller.
     xff = request.headers.get("x-forwarded-for", "")
     if xff:
         return xff.split(",")[0].strip()
@@ -1608,7 +1609,8 @@ async def verify_pin(request: Request):
 
 @app.get("/api/test/twilio")
 async def test_twilio():
-    """Debug endpoint — shows what Twilio credentials Railway sees and tests them."""
+    """Debug endpoint — shows what Twilio credentials the running server sees,
+    and tests them."""
     import httpx
     sid   = os.getenv("TWILIO_ACCOUNT_SID", "").strip()
     token = os.getenv("TWILIO_AUTH_TOKEN", "").strip()

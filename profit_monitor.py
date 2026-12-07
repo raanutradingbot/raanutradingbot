@@ -168,7 +168,8 @@ def update_exit_config(updates: dict) -> dict:
     return dict(_exit_config)
 
 # Peak-price store — survives restarts so the trailing stop keeps its high-water
-# mark. Uses /tmp on Railway (no local .env), else the project dir.
+# mark. Where it lands is datadir's call: $DATA_DIR (the mounted volume) in the
+# container, the project dir in local dev, /tmp with a warning otherwise.
 _HERE = Path(__file__).parent
 from datadir import state_path
 _PEAKS_FILE = state_path("position_peaks.json")

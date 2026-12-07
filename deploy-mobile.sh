@@ -1,8 +1,9 @@
 #!/bin/bash
 # Build the Android app and push it to Play internal testing, in one command.
 #
-# The server half of this project already deploys itself: Railway builds on
-# every push to main. The app did not, and every release meant hand-bumping a
+# The server half of this project is one command on the box: deploy-oracle.sh
+# pulls and rebuilds its container. The app was not, and every release meant
+# hand-bumping a
 # version code in two files, running gradle with the right JDK, then clicking
 # through Play Console. That is where the mistakes came from — a release signed
 # with the debug key, a version code that reverted on prebuild, three bundles

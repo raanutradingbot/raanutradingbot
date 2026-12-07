@@ -11,8 +11,10 @@ files. Three things depend on the trade log surviving a restart:
     risk if the sample keeps resetting
 
 This used to be computed independently in server.py, auto_trader.py and
-profit_monitor.py, all falling back to /tmp on the cloud. Railway wipes /tmp on
-every redeploy, so all three broke silently on each deploy. Resolution order:
+profit_monitor.py, all falling back to /tmp on the cloud, so all three broke
+silently on each deploy. First hit on Railway; equally true of the Docker
+container on the Oracle box that runs this now, because a container's /tmp
+goes with the container. Resolution order:
 
   1. $DATA_DIR            — an explicitly mounted persistent volume
   2. the project dir      — local dev, identified by a .env file

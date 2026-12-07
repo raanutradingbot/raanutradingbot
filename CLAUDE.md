@@ -21,10 +21,11 @@ Concretely, in this project:
   unrelated `service-account*.json` files live in `~/Downloads` and are
   **off-limits**.
 - The Google account for this project is the personal one (Firebase project
-  `raanubot`, Railway). The `gcloud` CLI on this machine is authenticated as
-  the **work** account and therefore cannot — and must not — administer it.
-- Secrets live in `~/.secrets/` (mode 700, files 600) and in Railway
-  variables. Not in `~/Downloads`, not in the repo. `.env` is gitignored.
+  `raanubot`, Play Console, Oracle Cloud). The `gcloud` CLI on this machine is
+  authenticated as the **work** account and therefore cannot — and must not —
+  administer it.
+- Secrets live in `~/.secrets/` (mode 700, files 600) and in the `.env` on the
+  Oracle box. Not in `~/Downloads`, not in the repo. `.env` is gitignored.
 
 ---
 
@@ -34,7 +35,8 @@ Concretely, in this project:
 **Target:** +4–5% monthly returns, max 5% stop loss  
 **Owner:** Archana Arjunraj (dev: Prakash Rajamani)  
 **Local URL:** http://localhost:8000  
-**Production:** https://raanu.up.railway.app (Railway project `fearless-abundance`)  
+**Production:** https://raanu.duckdns.org (Oracle Always Free box, shared Caddy)  
+**Also served at:** https://prakashanalyser.duckdns.org/raanu/ (original path route, kept alive)  
 **Platform:** macOS (python3, not python)
 
 ---
@@ -66,7 +68,10 @@ Concretely, in this project:
 │   ├── src/push.ts        ←   FCM device-token registration
 │   └── apply-signing.sh   ←   re-applies release signing (prebuild wipes android/)
 ├── twa/                   ← Bubblewrap TWA wrapper (Play Store)
-├── Procfile               ← Railway entrypoint
+├── Dockerfile             ← container image for the box (owns the start command)
+├── deploy-oracle.sh       ← run ON the box: compose service + Caddy routes + deploy
+├── Procfile               ← DEAD. Railway's entrypoint; the Dockerfile CMD runs the
+│                             server now and nothing reads this file
 ├── start.sh               ← Start server on Mac
 ├── setup.sh               ← One-time Mac setup
 ├── requirements.txt       ← Python dependencies
@@ -671,8 +676,9 @@ VAPID_PRIVATE_KEY=<secret>
 FCM_SERVICE_ACCOUNT_JSON=<base64 of the service-account JSON, ONE line>
 PUSH_SCANS=1                # 0 disables the daily scan digest on push
 
-# Persistence — REQUIRED on Railway. Without it every module falls back
-# to /tmp, which is wiped on redeploy, taking the trade log with it.
+# Persistence — REQUIRED in the container. Without it every module falls back
+# to /tmp, which goes with the container on redeploy, taking the trade log.
+# The Dockerfile sets this too; compose mounts the raanu_data volume here.
 DATA_DIR=/data
 
 # Trading parameters
@@ -949,8 +955,10 @@ pip3 install fastapi uvicorn httpx python-dotenv pydantic numpy pandas yfinance 
 
 ## 🚀 Deploying — see DEPLOY.md
 
-**Server, dashboard and API deploy themselves.** `git push` to `main` triggers
-Railway. If you changed only Python or the HTML, pushing *is* the deploy.
+**Server, dashboard and API: push, then deploy on the box.** Nothing watches
+`main` any more — Railway did, and Railway is gone. After pushing, run
+`./deploy-oracle.sh` on the box (it pulls, rebuilds the container, and reloads
+Caddy). Pushing alone changes nothing that is serving.
 
 **The Android app is one command:** `./deploy-mobile.sh` — bumps the version
 code in *both* `app.json` and `build.gradle`, builds, asserts the bundle
@@ -1051,9 +1059,10 @@ restart. Three things break silently if they don't:
   fallback risk if the sample keeps resetting
 
 Resolution order: `$DATA_DIR` → project dir (local dev, detected by `.env`) →
-`/tmp` with a warning. **On Railway a 5GB volume is mounted at `/data` with
-`DATA_DIR=/data`.** Before this, all three modules independently fell back to
-`/tmp`, which Railway wipes on every redeploy.
+`/tmp` with a warning. **In the container a named docker volume (`raanu_data`)
+is mounted at `/data`, with `DATA_DIR=/data`.** Before this, all three modules
+independently fell back to `/tmp` — which on the then-host, Railway, was wiped
+on every redeploy, and which a container discards just the same.
 
 Check it with `GET /api/health` → `state.data_dir` / `state.persistent`.
 If `data_dir` reads `/tmp`, the write test failed and state is ephemeral.
