@@ -907,7 +907,7 @@ API_READ_TOKEN = os.getenv("API_READ_TOKEN", "").strip()
 # browser has.
 _ALLOWED_ORIGINS = [o.strip() for o in os.getenv(
     "ALLOWED_ORIGINS",
-    "https://raanu.up.railway.app,http://localhost:8000,http://127.0.0.1:8000",
+    "https://raanu.duckdns.org,http://localhost:8000,http://127.0.0.1:8000",
 ).split(",") if o.strip()]
 
 

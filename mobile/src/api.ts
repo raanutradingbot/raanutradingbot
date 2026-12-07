@@ -12,7 +12,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const KEY_PASS = 'raanu.pass';
 const KEY_HOST = 'raanu.host';
 
-export const DEFAULT_HOST = 'https://raanu.up.railway.app';
+/* The box, not the old Railway deployment, which is gone. Nothing ever calls
+ * setHost(), so KEY_HOST is never written and this constant IS the host for
+ * every install — a stale value here is a dead app, not a changeable default. */
+export const DEFAULT_HOST = 'https://raanu.duckdns.org';
 
 let _pass: string | null = null;
 let _host: string | null = null;

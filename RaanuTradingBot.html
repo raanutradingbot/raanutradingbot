@@ -1902,9 +1902,13 @@ function renderDiag(){
     (cards ? '' : `<div style="margin-top:9px;color:var(--red)">The viewport is
        ${w}px, so the phone layout cannot apply. This is almost always Chrome's
        <b>Desktop site</b> setting — turn it off in the ⋮ menu.</div>`) +
-    (location.pathname !== '/' ? `<div style="margin-top:9px;color:var(--red)">
+    /* Compare against BASE, not '/'. The app is also served under a path on
+       the analyser's domain, where pathname is legitimately '/raanu/' — this
+       used to flag that correct deployment as an error, and named a host that
+       no longer exists. */
+    (location.pathname !== BASE ? `<div style="margin-top:9px;color:var(--red)">
        You are on <b>${location.pathname}</b>, not the main app. Open
-       <b>raanu.up.railway.app</b> with no path.</div>` : '');
+       <b>${location.origin + BASE}</b>.</div>` : '');
 }
 addEventListener('resize', () => { if(el('p-logs').classList.contains('on')) renderDiag(); });
 
