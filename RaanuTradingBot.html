@@ -626,7 +626,23 @@ details .inner{padding:0 18px 16px}
 .warnbox{border:1px solid var(--line);border-left:3px solid var(--warn);
   border-radius:8px;padding:10px 12px;margin-bottom:12px;background:var(--card2,transparent)}
 .warnbox b{color:var(--head)}
-.warnbox ul{margin:6px 0 0;padding-left:16px;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.warnbox summary{cursor:pointer;list-style:none;font-size:12px;line-height:1.5}
+.warnbox summary::-webkit-details-marker{display:none}
+.warnbox summary::after{content:'▾';float:right;color:var(--muted);font-size:11px;
+  transition:transform .15s}
+.warnbox details[open] summary::after{transform:rotate(180deg)}
+.warnbox summary .more{color:var(--muted);font-weight:400}
+.warnbox details[open] summary .more{display:none}
+/* Two columns from 760px up. These findings must stay ON the page and above
+   the results — CLAUDE.md is explicit that they are the ones most likely to
+   be "simplified away", and a <details> would be exactly that. Compacting
+   them is allowed; hiding them is not. Two columns roughly halves the height
+   without removing a word. */
+.warnbox ul{margin:6px 0 0;padding-left:16px;font-size:11px;line-height:1.55;color:var(--muted)}
+@media(min-width:760px){
+  .warnbox ul{column-count:2;column-gap:22px}
+  .warnbox li{break-inside:avoid;margin-bottom:5px}
+}
 .dispon{display:inline-block;font:600 9px/1 'IBM Plex Mono',monospace;
   letter-spacing:.06em;padding:3px 5px;border:1px solid var(--s4);color:var(--s4);
   border-radius:4px;vertical-align:middle}
@@ -651,7 +667,7 @@ details .inner{padding:0 18px 16px}
 .crow .cplan .warnish{color:var(--warn)}
 </style>
 
-<div id="dayBar"><span class="lbl">Day&#39;s P&amp;L</span><b id="dayBarV">—</b></div>
+
 
 <div id="tokenGate">
   <div class="box">
@@ -670,84 +686,29 @@ details .inner{padding:0 18px 16px}
     <div class="logo"><img src="icons/mark.png" alt="" width="34" height="34"><span class="wm">Raanu<b>Bot</b></span></div>
     <nav id="nav">
       <a data-p="calls" class="on"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 7-7"/><path d="M14 8h6v6"/></svg></i><span class="lb">Calls</span></a>
-      <a data-p="dash"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></i><span class="lb">Dashboard</span></a>
-      <a data-p="orders"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></i><span class="lb">Orders</span></a>
-      <a data-p="signals"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-6M22 18v-9"/></svg></i><span class="lb">Signals</span></a>
-      <a data-p="alerts"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 003.4 0"/></svg></i><span class="lb">Alerts</span></a>
-      <a data-p="strategy"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg></i><span class="lb">Strategy</span></a>
-      <a data-p="logs"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></i><span class="lb">Logs</span></a>
+      <a data-p="record"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M10 18V5M16 18v-6M22 18v-9"/></svg></i><span class="lb">Record</span></a>
+      <a data-p="activity"><i class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 003.4 0"/></svg></i><span class="lb">Activity</span></a>
     </nav>
     <button class="pill themebtn" id="bellBtn" title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a2 2 0 003.4 0"/></svg></button>
     <button class="pill themebtn" id="themeBtn" title="Light / dark" aria-label="Toggle theme"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path id="themeIcon" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button>
     <span class="pill" id="mode">—</span>
-    <span class="pill" id="engine" style="cursor:pointer" title="Click to start or stop the auto-trader">—</span>
+    <!-- The engine start/stop pill was removed with the trading UI: this is a
+         signals tool, and a control that makes the bot place orders does not
+         belong in it. auto_trader.py still exists and is still DISABLED; the
+         API endpoints remain for the backtester and for manual curl. -->
   </div>
 </header>
 
 <main>
   <!-- ─────────── DASHBOARD ─────────── -->
-  <section class="page" id="p-dash">
-    <div class="strip hero">
-      <div class="stat"><div class="k">Portfolio value</div><div class="v num" id="pv">—</div><div class="s" id="pvs">&nbsp;</div></div>
-      <div class="stat"><div class="k">Day's P&amp;L</div><div class="v num" id="day">—</div><div class="s">Since previous close</div></div>
-      <div class="stat"><div class="k">Open P&amp;L</div><div class="v num" id="open">—</div><div class="s" id="opens">&nbsp;</div></div>
-      <div class="stat"><div class="k">Free cash</div><div class="v num" id="cash">—</div><div class="s">Available to trade</div></div>
-    </div>
-
-    <h2>Booked <em>realised on closed trades, all history</em></h2>
-    <div class="strip">
-      <div class="stat"><div class="k">Profit booked</div><div class="v num up" id="bProfit">—</div><div class="s" id="bProfitS">&nbsp;</div></div>
-      <div class="stat"><div class="k">Loss booked</div><div class="v num down" id="bLoss">—</div><div class="s" id="bLossS">&nbsp;</div></div>
-      <div class="stat"><div class="k">Net realised</div><div class="v num" id="bNet">—</div><div class="s" id="bNetS">&nbsp;</div></div>
-      <div class="stat"><div class="k">Payoff</div><div class="v num" id="bPayoff">—</div><div class="s" id="bPayoffS">&nbsp;</div></div>
-    </div>
-
-    <h2>Positions <em id="poscount"></em></h2>
-    <div class="card scroll poswrap">
-      <table>
-        <thead><tr><th>Instrument</th><th>Strategy</th><th>Qty</th><th>Avg</th><th>LTP</th><th>Value</th><th>P&amp;L</th><th>Chg</th><th></th></tr></thead>
-        <tbody id="pos" class="kite"><tr><td class="empty" colspan="9">Loading…</td></tr></tbody>
-      </table>
-    </div>
-
-    <h2>Strategies <em>live budget and realised record</em></h2>
-    <div class="card" id="strats"><div class="empty">Loading…</div></div>
-  </section>
+  
 
   <!-- ─────────── ORDERS ─────────── -->
-  <section class="page" id="p-orders">
-    <div class="strip">
-      <div class="stat"><div class="k">Closed trades</div><div class="v num" id="oTot">—</div><div class="s" id="oTotS">&nbsp;</div></div>
-      <div class="stat"><div class="k">Win rate</div><div class="v num" id="oWin">—</div><div class="s" id="oWinS">&nbsp;</div></div>
-      <div class="stat"><div class="k">Realised P&amp;L</div><div class="v num" id="oPnl">—</div><div class="s">Matched round-trips</div></div>
-      <div class="stat"><div class="k">Orders</div><div class="v num" id="oCnt">—</div><div class="s">In history</div></div>
-    </div>
-
-    <!-- Strategy is the primary axis here, so it gets real tabs rather than
-         filter chips off to one side. The active tab underlines in that
-         strategy's colour, which is the one place colour beats a label. -->
-    <div class="tabs" id="ordTabs">
-      <a class="tab on" data-of="all">All <b id="tc-all"></b></a>
-      <a class="tab" data-of="s1" style="--tc:var(--s1)"><i></i>S1 Pullback <b id="tc-s1"></b></a>
-      <a class="tab" data-of="s2" style="--tc:var(--s2)"><i></i>S2 Breakout <b id="tc-s2"></b></a>
-      <a class="tab" data-of="s3" style="--tc:var(--s3)"><i></i>S3 Leader Dip <b id="tc-s3"></b></a>
-    </div>
-
-    <div class="bar" id="ordView">
-      <span class="chip on" data-view="closed">Closed P&amp;L</span>
-      <span class="chip" data-view="orders">Order history</span>
-      <span style="flex:1"></span>
-      <span class="chip" id="collapseAll">Collapse all</span>
-    </div>
-
-    <div id="closedWrap" class="cards"><div class="card"><div class="empty">Loading…</div></div></div>
-
-    <div id="ordWrap" class="cards" style="display:none"><div class="card"><div class="empty">Loading…</div></div></div>
-  </section>
+  
 
   <!-- ─────────── CALLS (BUY + SHORT) ─────────── -->
   <section class="page on" id="p-calls">
-    <h2>Live calls <em id="callNote">buy and short candidates, refreshed from the daily engines</em></h2>
+    <h2>Live calls <em id="callNote">signals only — this tool does not buy or sell</em></h2>
 
     <div class="callbar">
       <button class="btn" id="callRefresh">Refresh now</button>
@@ -759,7 +720,16 @@ details .inner{padding:0 18px 16px}
     </div>
 
     <div class="warnbox" id="callWarn">
-      <b>Read these before acting on anything here.</b>
+      <!-- OPEN BY DEFAULT, on every screen. CLAUDE.md requires these findings
+           to be printed on the page above the results, because they are the
+           ones most likely to be "simplified away" — so this is <details
+           open>, not <details>. The headline fact stays visible even when a
+           repeat reader collapses the detail on a phone, where five bullets
+           otherwise push the first call two screens down. Do not remove the
+           `open` attribute. -->
+      <details open>
+      <summary><b>No strategy here has beaten SPY buy-and-hold in any test.</b>
+        <span class="more">Read the rest before acting on anything here.</span></summary>
       <ul>
         <li><b>The score does not rank.</b> <code>backtest.py --sweep-rank</code> found that
             raising the score bar made results <em>worse</em> — at 15 positions, alpha fell
@@ -794,6 +764,7 @@ details .inner{padding:0 18px 16px}
             that repo makes no backtested profitability claim, and these have not been through
             <code>backtest.py</code> here either. Long side only, no order path.</li>
       </ul>
+      </details>
     </div>
 
     <div class="calls">
@@ -820,75 +791,66 @@ details .inner{padding:0 18px 16px}
   </section>
 
   <!-- ─────────── SIGNALS ─────────── -->
-  <section class="page" id="p-signals">
-    <h2>Live signals <em id="sigNote">screens the curated universe and shows only confirmed candidates</em></h2>
-    <div class="bar">
-      <button class="btn" id="scanBtn">Scan market</button>
-      <span class="chip mut" id="scanStat">Idle</span>
-    </div>
-    <div class="prog" id="prog"><i></i></div>
-    <div class="card scroll cards">
-      <table>
-        <thead><tr><th>Instrument</th><th>Strategy</th><th>Score</th><th>Price</th><th>RSI</th><th>1M</th><th>3M</th><th>vs SPY</th><th>Signal</th></tr></thead>
-        <tbody id="sig"><tr><td class="empty" colspan="9">Run a scan to see candidates</td></tr></tbody>
-      </table>
-    </div>
-    <div class="card">
-      <h2 style="padding:14px 18px 0;margin:0">Latest cached picks <em>from the bot's own scheduled scans</em></h2>
-      <div id="picks"><div class="empty">Loading…</div></div>
+  <section class="page" id="p-record">
+    <h2>Track record <em>the only question that matters — did any of this work?</em></h2>
+
+    <!-- This page exists because the Calls page cannot answer its own
+         question. A score of 90 means nothing until you know what past 90s
+         did, and --sweep-rank found the score does NOT rank. The evidence
+         lives one tab away from the claims, deliberately. -->
+    <div class="warnbox">
+      <b>No strategy here has beaten SPY buy-and-hold in any test.</b>
+      <ul>
+        <li>S3 is the only engine profitable in both halves of the walk-forward window,
+            and it still returned +42% against the index's +79%.</li>
+        <li>S5 was tested and <b>failed</b> — negative alpha at every stop setting.</li>
+        <li>S4 and the daily setups have never been backtested at all.</li>
+        <li>Raising the score bar made results <em>worse</em>, so a higher number on the
+            Calls page is not evidence of a better trade.</li>
+      </ul>
     </div>
 
-    <h2>Track record <em>what past picks actually did</em></h2>
+    <h2>What past picks did <em>measured against SPY over the same window</em></h2>
     <div class="card" id="outcomes"><div class="empty">Loading…</div></div>
 
-  </section>
-
-  <!-- ─────────── STRATEGY ─────────── -->
-  <!-- ─────────── ALERTS ─────────── -->
-  <section class="page" id="p-alerts">
-    <div class="card">
-      <div class="ch">
-        <h2>Alerts <span class="sub" id="alertcount"></span></h2>
-        <span class="sub">kept 48 hours</span>
-      </div>
-      <!-- A tapped notification is gone, and a trade signal is the wrong thing
-           to lose: it carried the entry, stop and reasoning. This is the copy. -->
-      <div id="alerts" class="alertlist"><div class="empty">Loading…</div></div>
-    </div>
-  </section>
-
-  <section class="page" id="p-strategy">
-    <h2>Budgets <em>capital and attempts, per strategy</em></h2>
-    <div class="card" id="budgets"><div class="empty">Loading…</div></div>
-
-    <div class="g2">
-      <div>
-        <h2>Exit rules</h2>
-        <div class="card"><div class="pad" id="exit"><div class="mut">Loading…</div></div></div>
-      </div>
-      <div>
-        <h2>Engine</h2>
-        <div class="card"><div class="pad" id="engineCfg"><div class="mut">Loading…</div></div></div>
-      </div>
-    </div>
+    <h2>Latest cached picks <em>from the bot's own scheduled scans</em></h2>
+    <div class="card"><div id="picks"><div class="empty">Loading…</div></div></div>
 
     <h2>Reference <em>collapsed by default — open only when you need it</em></h2>
     <div class="card">
       <details><summary>How each strategy scores a stock</summary><div class="inner scroll" id="scoring"></div></details>
       <details><summary>Backtest record (3y, 472 tickers)</summary><div class="inner scroll" id="backtest"></div></details>
       <details><summary>Exit engine internals</summary><div class="inner" id="exitRef"></div></details>
+      <details><summary>Exit rules in force</summary><div class="pad" id="exit"><div class="mut">Loading…</div></div></details>
+      <details><summary>Engine configuration</summary><div class="pad" id="engineCfg"><div class="mut">Loading…</div></div></details>
     </div>
   </section>
 
-  <!-- ─────────── LOGS ─────────── -->
-  <section class="page" id="p-logs">
+  <!-- ─────────── STRATEGY ─────────── -->
+  <!-- ─────────── ALERTS ─────────── -->
+  <section class="page" id="p-activity">
+    <div class="card">
+      <div class="ch">
+        <h2>Alerts <span class="sub" id="alertcount"></span></h2>
+        <span class="sub">kept 48 hours</span>
+      </div>
+      <!-- A tapped notification is gone, and a signal is the wrong thing to
+           lose: it carried the entry, stop and reasoning. This is the copy. -->
+      <div id="alerts" class="alertlist"><div class="empty">Loading…</div></div>
+    </div>
+
     <h2>Device <em>what this screen is actually doing</em></h2>
     <div class="card pad" id="diag" style="font-size:14px;line-height:1.7">—</div>
 
-    <h2>Activity <em>this browser session</em></h2>
+    <h2>Session log <em>this browser session</em></h2>
     <div class="bar"><button class="btn ghost sm" id="clearLog">Clear</button></div>
     <div class="card"><div id="log"></div></div>
   </section>
+
+  
+
+  <!-- ─────────── LOGS ─────────── -->
+  
 </main>
 
 <script>
@@ -1010,11 +972,10 @@ function go(p){
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p));
   location.hash = p;
   if(p==='calls'){ renderCalls(false); callsPoll(true); } else callsPoll(false);
-  if(p==='orders')   renderOrders();
-  if(p==='strategy') renderStrategy();
-  if(p==='signals'){ renderPicks(); renderOutcomes(); }
-  if(p==='logs')     renderDiag();
-  syncDayBar();
+  // Record carries what used to be spread over Signals and Strategy:
+  // outcomes, cached picks, and the scoring/backtest/exit reference.
+  if(p==='record'){ renderPicks(); renderOutcomes(); renderStrategy(); }
+  if(p==='activity') renderDiag();
 }
 document.getElementById('nav').onclick = e => { const a=e.target.closest('a'); if(a) go(a.dataset.p); };
 
@@ -1023,7 +984,13 @@ document.getElementById('nav').onclick = e => { const a=e.target.closest('a'); i
    without entering through go() would show the page empty. An unknown hash
    falls back to calls rather than leaving every section hidden.
    go() is NOT called here: it fetches, and the token gate must come first. */
-const PAGES = ['calls','dash','orders','signals','alerts','strategy','logs'];
+// Three pages, not seven. Dashboard (account value, booked P&L, positions)
+// and Orders were removed with the trading UI; the live scanner went with
+// them because it screened the SAME universe with the SAME engines as Calls
+// — the duplication — and because it was where the Execute buttons lived.
+// Old bookmarks to #dash / #orders / #signals land on Calls rather than on
+// a blank screen.
+const PAGES = ['calls','record','activity'];
 const FIRST_PAGE = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'calls';
 el('clearLog').onclick = ()=>{ el('log').innerHTML=''; };
 
@@ -1074,33 +1041,27 @@ function renderAlerts(){
 
 /* ── data ──────────────────────────────────────────────── */
 async function load(){
-  const [acct, pos, health, cmp, orders, auto, exit, alerts] = await Promise.all([
-    j('/api/account/cash'), j('/api/portfolio'), j('/api/health'),
-    j('/api/strategy/compare'), j('/api/history/orders?limit=500'),
+  // Five endpoints, not eight. /api/account/cash, /api/portfolio and
+  // /api/history/orders went with the trading UI — nothing paints a balance,
+  // a position or an order any more, and on an account whose broker keys are
+  // stale they were the source of a steady stream of 502s in the console for
+  // data no one could see.
+  const [health, cmp, auto, exit, alerts] = await Promise.all([
+    j('/api/health'), j('/api/strategy/compare'),
     j('/api/auto/status'), j('/api/exit-config'), j('/api/notifications')
   ]);
-  S.pos=pos||[]; S.cfg=(health&&health.config)||{}; S.cmp=cmp||{}; S.health=health||{};
-  S.orders=Array.isArray(orders)?orders:[]; S.exit=exit||{}; S.auto=auto||{};
+  S.cfg=(health&&health.config)||{}; S.cmp=cmp||{}; S.health=health||{};
+  S.exit=exit||{}; S.auto=auto||{};
   S.alerts=(alerts&&alerts.items)||[]; renderAlerts();
 
   if(health) el('mode').innerHTML = `<span class="dot"></span>${(health.mode||'').toUpperCase()}`;
-  if(auto) el('engine').innerHTML =
-    `<span class="dot ${auto.enabled?'':'off'}"></span>${auto.enabled?'AUTO ON':'AUTO OFF'}`;
 
-  const openPl   = S.pos.reduce((a,p)=>a+(p.ppl||0),0);
-  const invested = S.pos.reduce((a,p)=>a+(p.currentPrice||p.averagePrice)*p.quantity,0);
-  if(acct){
-    el('pv').textContent  = money(acct.total||0);
-    el('pvs').textContent = money(invested)+' invested';
-    const d=acct.daily_ppl||0; el('day').textContent=signed(d); el('day').className='v num '+cls(d);
-    el('cash').textContent = money(acct.free||0);
-  }
-  el('open').textContent = signed(openPl); el('open').className = 'v num '+cls(openPl);
-  el('opens').textContent = S.pos.length+' position'+(S.pos.length===1?'':'s');
-
-  renderBooked(); renderPos(); renderStrats(); renderOrders();
-  syncDayBar();
-  if(el('p-strategy').classList.contains('on')) renderStrategy();
+  // The account cards, the positions table, the booked-P&L panel and the
+  // orders table were all removed with the trading UI. Their data is still
+  // fetched above because /api/strategy/compare and /api/exit-config feed
+  // the Record page's reference panels, and because a 401 on any of them is
+  // still how the token gate surfaces. Nothing paints them any more.
+  if(el('p-record') && el('p-record').classList.contains('on')) renderStrategy();
 }
 
 // Booked profit and loss shown as two separate figures, not just a net.
@@ -1108,468 +1069,6 @@ async function load(){
 // which is the number that tells you whether the exits or the entries are the
 // problem. Totals come from the server over EVERY round-trip, including
 // untagged history, so they match the broker rather than the attributed subset.
-function renderBooked(){
-  const t = S.cmp.totals;
-  if(!t){ return; }
-  const set=(id,v)=>{const n=el(id); if(n) n.textContent=v;};
-  set('bProfit', t.wins ? '+'+money(t.gross_profit) : '—');
-  set('bProfitS', t.wins ? `${t.wins} winning trade${t.wins===1?'':'s'} · avg +${money(t.avg_win)}` : 'No winners yet');
-  set('bLoss', t.losses ? money(t.gross_loss) : '—');
-  set('bLossS', t.losses ? `${t.losses} losing trade${t.losses===1?'':'s'} · avg ${money(t.avg_loss)}` : 'No losers yet');
-  set('bNet', t.closed_trades ? signed(t.net_pnl) : '—');
-  const n=el('bNet'); if(n) n.className='v num '+cls(t.net_pnl);
-  set('bNetS', `${t.closed_trades} closed · ${t.win_rate}% win rate`);
-  set('bPayoff', t.payoff ? t.payoff.toFixed(2) : '—');
-  // Payoff below 1 with a sub-50% win rate is the losing combination; saying
-  // so beats leaving a bare ratio the reader has to interpret.
-  set('bPayoffS', t.payoff
-    ? `avg win / avg loss${t.payoff>=1 && t.win_rate>=50 ? '' : ' — needs >'+(100/(1+t.payoff)).toFixed(0)+'% wins'}`
-    : 'avg win / avg loss');
-}
-
-function renderPos(){
-  el('poscount').textContent = S.pos.length ? S.pos.length+' open' : '';
-  const b = el('pos');
-  if(!S.pos.length){ b.innerHTML='<tr><td class="empty" colspan="9">No open positions</td></tr>'; return; }
-  // Grouped by strategy in conviction order (S3, S1, S2), largest first within
-  // each. Still no block headers: the Strategy column already carries the
-  // label, and grouping rows under an "Untagged" heading is what made a bulk
-  // close-all action look reasonable.
-  b.innerHTML = [...S.pos]
-    .sort((x,y)=> crank(x)-crank(y)
-               || (y.currentPrice||y.averagePrice)*y.quantity-(x.currentPrice||x.averagePrice)*x.quantity)
-    .map(p=>{
-      const ltp=p.currentPrice??p.averagePrice, pl=p.ppl??(ltp-p.averagePrice)*p.quantity;
-      const ch=((ltp-p.averagePrice)/p.averagePrice)*100, val=ltp*p.quantity;
-      const nm=p.name&&p.name!==p.ticker?`<div class="sub">${p.name}</div>`:'';
-      // data-label drives the phone layout: under 560px the table collapses to
-      // cards and each cell prints its own header from this attribute, so there
-      // is one rendering path rather than a desktop table plus a mobile list.
-      return `<tr>
-        <td data-label="Instrument"><span class="sym">${p.ticker}</span>${nm}</td>
-        <td data-label="Strategy">${tag(sof(p))}</td>
-        <td data-label="Qty" class="num">${p.quantity.toFixed(2)}</td>
-        <td data-label="Avg" class="num">${money(p.averagePrice)}</td>
-        <td data-label="LTP" class="num">${money(ltp)}</td>
-        <td data-label="Value" class="num">${money(val)}</td>
-        <td data-label="P&amp;L" class="pri num ${cls(pl)}">${signed(pl)}</td>
-        <td data-label="Chg" class="pri num ${cls(ch)}">${pct(ch)}</td>
-        <td class="act"><button class="btn danger sm" data-close="${p.ticker}" data-qty="${p.quantity}">Exit</button></td>
-      </tr>`;
-    }).join('');
-}
-
-// Individual exits only — no bulk action. Closing is confirmed against the row
-// the user is looking at, which states what the position actually is.
-el('pos').addEventListener('click', e=>{
-  const b = e.target.closest('[data-close]'); if(!b) return;
-  const t=b.dataset.close, q=parseFloat(b.dataset.qty);
-  if(!confirm(`Exit ${t} × ${q.toFixed(2)} at market?`)) return;
-  b.disabled=true; logLine(`Exit ${t} × ${q.toFixed(2)} requested`);
-  action('/api/orders/sell',{method:'POST',body:JSON.stringify({ticker:t,quantity:q})})
-    .then(async r=>{
-      if(!r || r.cancelled || r.denied){ b.disabled=false; return; }
-      const d=await r.json().catch(()=>({}));
-      // Report the API result, never an exception from UI code that runs after
-      // the order is already in — that mistake made filled orders look failed
-      // and invited re-submitting them.
-      if(r.ok) logLine(`Exit ${t} accepted — ${d.status||'submitted'}`,'ok');
-      else     logLine(`Exit ${t} rejected — ${(d.detail||r.status)}`,'err');
-      setTimeout(load, 1200);
-    })
-    .catch(err=>{ logLine(`Exit ${t} — network error: ${err.message}`,'err'); b.disabled=false; });
-});
-
-function renderStrats(){
-  const caps=S.cfg.per_trade_max_by_strategy||{}, lims=S.cfg.weekly_limit_by_strategy||{};
-  el('strats').innerHTML = ['s1','s2','s3'].map(k=>{
-    const st=S.cmp[k]||{}, meta=STRAT[k];
-    const mine=S.pos.filter(p=>sof(p)===k);
-    const val=mine.reduce((a,p)=>a+(p.currentPrice||p.averagePrice)*p.quantity,0);
-    const closed=st.closed_trades||0, net=st.net_pnl||0;
-    const budget=`${caps[k]!=null?money(caps[k]):'—'} · ${lims[k]!=null?lims[k]+'/wk':'—'}`;
-    const name=`<div class="sname" style="border-left-color:${meta.c}">${meta.n}</div>`;
-    if(!mine.length && !closed)
-      return `<div class="srow">${name}<div class="idle">No trades yet · budget ${budget}</div></div>`;
-    return `<div class="srow">${name}
-      <div><div class="sk">Open</div><div class="sv num">${mine.length?mine.length+' · '+money(val):'—'}</div></div>
-      <div><div class="sk">Closed</div><div class="sv num">${closed?closed+' · '+st.win_rate+'%':'—'}</div></div>
-      <div><div class="sk">Realised</div><div class="sv num ${closed?cls(net):''}">${closed?signed(net):'—'}</div></div>
-      <div><div class="sk">Budget</div><div class="sv num">${budget}</div></div></div>`;
-  }).join('');
-}
-
-/* ── orders / closed P&L ───────────────────────────────── */
-el('ordTabs').addEventListener('click', e=>{
-  const t=e.target.closest('.tab'); if(!t) return;
-  S.filt = t.dataset.of;
-  document.querySelectorAll('#ordTabs .tab').forEach(x=>x.classList.toggle('on',x===t));
-  renderOrders();
-});
-// Which collapse sets the active view is driving. Both views nest
-// month → day → strategy; they differ only in what they group and summarise.
-const collapseSets = () => S.view==='closed'
-  ? {m:S.closedMonths, d:S.closedDays, s:S.closedStrats}
-  : {m:S.ordMonths,    d:S.ordDays,    s:S.ordStrats};
-
-const toggle = (set, k) => { set.has(k) ? set.delete(k) : set.add(k); renderOrders(); };
-
-// One delegated listener per container: month boxes and their day rows are
-// re-rendered wholesale, so binding per element would leak handlers.
-for(const id of ['closedWrap','ordWrap']){
-  el(id).addEventListener('click', e=>{
-    const C = collapseSets();
-    const mh = e.target.closest('.mhead');
-    if(mh) return toggle(C.m, mh.dataset.month);
-    const dh = e.target.closest('.dgroup');
-    if(dh) return toggle(C.d, dh.dataset.day);
-    const sh = e.target.closest('.sgroup');
-    // keyed day|strategy — the same strategy on two days collapses
-    // independently, so opening one day does not reopen another
-    if(sh) return toggle(C.s, sh.dataset.sg);
-  });
-}
-el('collapseAll').addEventListener('click', () => {
-  const months = JSON.parse(el('collapseAll').dataset.months || '[]');
-  const C = collapseSets();
-  if(months.length && C.m.size >= months.length){
-    C.m.clear(); C.d.clear(); C.s.clear();   // expanding means fully open
-  } else {
-    months.forEach(m=>C.m.add(m));
-  }
-  renderOrders();
-});
-el('ordView').addEventListener('click', e=>{
-  const c=e.target.closest('.chip'); if(!c) return;
-  // Collapse-all shares the chip style but is not a view — without this it set
-  // S.view to undefined and the table stopped rendering entirely.
-  if(!c.dataset.view) return;
-  S.view = c.dataset.view;
-  document.querySelectorAll('#ordView .chip').forEach(x=>x.classList.toggle('on',x===c));
-  renderOrders();
-});
-
-function allClosed(){
-  const out=[];
-  for(const k of ['s1','s2','s3']) for(const r of ((S.cmp[k]||{}).closed)||[]) out.push(r);
-  return out.sort((a,b)=>String(b.sell_date||'').localeCompare(String(a.sell_date||'')));
-}
-
-function renderOrders(){
-  const closed = allClosed();
-  const shown  = S.filt==='all' ? closed : closed.filter(r=>(r.strategy||'')===S.filt);
-  const wins   = shown.filter(r=>r.pnl>0).length;
-  const net    = shown.reduce((a,r)=>a+r.pnl,0);
-  el('oTot').textContent  = shown.length||'—';
-  el('oTotS').textContent = S.filt==='all'?'All strategies':STRAT[S.filt].n;
-  el('oWin').textContent  = shown.length?(wins/shown.length*100).toFixed(1)+'%':'—';
-  el('oWinS').textContent = shown.length?`${wins}W / ${shown.length-wins}L`:' ';
-  el('oPnl').textContent  = shown.length?signed(net):'—';
-  el('oPnl').className    = 'v num '+(shown.length?cls(net):'');
-  el('oCnt').textContent  = S.orders.length||'—';
-
-  // Counts live in the tabs so "S3 has nothing" is legible without clicking.
-  // Which set is counted follows the view, or the numbers contradict the table.
-  const src = S.view==='closed' ? closed : S.orders;
-  const cnt = k => k==='all' ? src.length : src.filter(r=>(r.strategy||'')===k).length;
-  for(const k of ['all','s1','s2','s3']) el('tc-'+k).textContent = cnt(k);
-
-  el('closedWrap').style.display = S.view==='closed'?'':'none';
-  el('ordWrap').style.display    = S.view==='orders'?'':'none';
-
-  if(S.view==='closed'){
-    // Identical lots are merged into one row with a ×N count.
-    //
-    // They are not a rendering bug: the bot really did buy the same ticker
-    // several times in a day (NTRA three times on 8 Aug, $500 each, all filled
-    // at the open), so FIFO closes several lots against one sell and produces
-    // several round-trips with identical prices. Correct data that reads as
-    // broken. Merging keeps every figure — qty and P&L are summed, and the
-    // count is shown — while making the repetition legible instead of
-    // looking like the same trade printed twice.
-    // Key is symbol + strategy + sell date, deliberately NOT buy price. The
-    // duplicate buys filled moments apart at slightly different prices (TENB
-    // at 36.94, 37.11 and 36.97 on the same morning), so keying on price left
-    // them as separate near-identical rows — the thing that looked wrong.
-    // One position, closed on one day, is one row.
-    const groups = [];
-    const byKey = new Map();
-    for(const r of shown){
-      const k = [r.symbol, r.strategy, String(r.sell_date||'').slice(0,10)].join('|');
-      const q = r.qty||0;
-      const g = byKey.get(k);
-      if(g){ g.n++; g.qty += q; g.pnl += r.pnl||0; g._cost += q*(r.buy_price||0); g._proc += q*(r.sell_price||0); }
-      else { const ng = {...r, n:1, qty:q, pnl:r.pnl||0,
-                         _cost:q*(r.buy_price||0), _proc:q*(r.sell_price||0)};
-             byKey.set(k,ng); groups.push(ng); }
-    }
-    // Merged rows show size-weighted entry and exit, and a return measured
-    // against actual cost — averaging the percentages would misweight lots.
-    for(const g of groups){
-      if(g.n>1 && g.qty>0){
-        g.buy_price  = g._cost/g.qty;
-        g.sell_price = g._proc/g.qty;
-        g.pct = g._cost ? (g.pnl/g._cost)*100 : 0;
-      }
-    }
-    // Two levels: a box per month, day groups inside it. Both collapsible.
-    // Each header carries its own P&L so a collapsed level still says
-    // something — you scan months, open one, then open the day you want.
-    const months = [];
-    const byMonth = new Map();
-    for(const g of groups){
-      const d = String(g.sell_date||'').slice(0,10) || 'unknown';
-      const m = d === 'unknown' ? 'unknown' : d.slice(0,7);
-      if(!byMonth.has(m)){ byMonth.set(m, {days:[], byDay:new Map()}); months.push(m); }
-      const M = byMonth.get(m);
-      if(!M.byDay.has(d)){ M.byDay.set(d, []); M.days.push(d); }
-      M.byDay.get(d).push(g);
-    }
-
-    const tradeRow = r => `<tr>
-        <td class="spacer"></td>
-        <td data-label="Instrument">${instrument(r)}</td>
-        <td data-label="Strategy">${tag(sof(r))}</td>
-        <td data-label="Lots" class="num${r.n>1?'':' mut'}"${r.n>1
-            ? ` title="${r.n} buy lots closed by one sell — quantity and P&L are their total, buy and sell are size-weighted"`
-            : ''}>${r.n}</td>
-        <td data-label="Qty" class="num">${r.qty.toFixed(2)}</td>
-        <td data-label="Buy" class="num">${money(r.buy_price||0)}</td>
-        <td data-label="Sell" class="num">${money(r.sell_price||0)}</td>
-        <td data-label="P&amp;L" class="pri num ${cls(r.pnl)}">${signed(r.pnl)}</td>
-        <td data-label="Return" class="pri num ${cls(r.pct)}">${pct(r.pct||0)}</td></tr>`;
-
-    const HEAD = `<thead><tr><th>Closed</th><th>Instrument</th><th>Strategy</th><th>Lots</th>
-        <th>Qty</th><th>Buy</th><th>Sell</th><th>P&amp;L</th><th>Return</th></tr></thead>`;
-
-    // Third level: strategy within the day. Skipped when the tabs already
-    // filter to one strategy — every group would carry the same label, which
-    // is a row of chrome that says nothing.
-    const dayBody = (d, rs) => {
-      if(S.filt !== 'all') return rs.map(tradeRow).join('');
-      const keys = [], by = new Map();
-      for(const r of rs){
-        const k = sof(r) || 'untagged';
-        if(!by.has(k)){ by.set(k, []); keys.push(k); }
-        by.get(k).push(r);
-      }
-      keys.sort((a,b)=>{
-        const ia = SORDER.indexOf(a), ib = SORDER.indexOf(b);
-        return (ia<0?99:ia) - (ib<0?99:ib) || a.localeCompare(b);
-      });
-      return keys.map(k=>{
-        const g    = by.get(k);
-        const key  = d+'|'+k;
-        const open = !S.closedStrats.has(key);
-        const net  = g.reduce((a,r)=>a+r.pnl, 0);
-        const wins = g.filter(r=>r.pnl>0).length;
-        const name = (STRAT[k]||{}).n || 'Untagged';
-        const head = `<tr class="sgroup" data-sg="${key}">
-          <td colspan="5"><span class="chev${open?' open':''}"></span><span
-              style="border-left:3px solid ${(STRAT[k]||{}).c||'var(--muted)'};padding-left:8px">${name}</span>
-            <span class="dmeta">${g.length} position${g.length===1?'':'s'} · ${wins}W/${g.length-wins}L</span></td>
-          <td colspan="4" class="num ${cls(net)}" style="font-weight:500">${signed(net)}</td></tr>`;
-        return head + (open ? g.map(tradeRow).join('') : '');
-      }).join('');
-    };
-
-    el('closedWrap').innerHTML = months.length ? months.map(m=>{
-      const M    = byMonth.get(m);
-      const all  = M.days.flatMap(d=>M.byDay.get(d));
-      const net  = all.reduce((a,r)=>a+r.pnl, 0);
-      const lots = all.reduce((a,r)=>a+r.n, 0);
-      const wins = all.filter(r=>r.pnl>0).length;
-      const mOpen = !S.closedMonths.has(m);
-      const mLabel = m==='unknown' ? 'Unknown date'
-        : new Date(m+'-01T00:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-
-      const body = M.days.map(d=>{
-        const rs   = M.byDay.get(d);
-        const dnet = rs.reduce((a,r)=>a+r.pnl, 0);
-        const dlot = rs.reduce((a,r)=>a+r.n, 0);
-        const open = !S.closedDays.has(d);
-        const label = d==='unknown' ? 'Unknown date'
-          : new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
-        const head = `<tr class="dgroup" data-day="${d}">
-          <td colspan="5"><span class="chev${open?' open':''}"></span>${label}
-            <span class="dmeta">${rs.length} position${rs.length===1?'':'s'}${dlot>rs.length?` · ${dlot} lots`:''}</span></td>
-          <td colspan="4" class="num ${cls(dnet)}" style="font-weight:500">${signed(dnet)}</td></tr>`;
-        return head + (open ? dayBody(d, rs) : '');
-      }).join('');
-
-      return `<div class="mbox">
-        <div class="mhead" data-month="${m}">
-          <span class="chev${mOpen?' open':''}"></span>
-          <span class="mname">${mLabel}</span>
-          <span class="dmeta">${all.length} position${all.length===1?'':'s'} · ${lots} lots · ${wins}W/${all.length-wins}L</span>
-          <span class="num ${cls(net)}" style="margin-left:auto;font-weight:500">${signed(net)}</span>
-        </div>
-        ${mOpen ? `<div class="scroll"><table>${HEAD}<tbody>${body}</tbody></table></div>` : ''}
-      </div>`;
-    }).join('')
-      : `<div class="card"><div class="empty">${S.filt==='all'?'No closed trades yet':STRAT[S.filt].n+' has no closed trades yet'}</div></div>`;
-
-    const allCollapsed = months.length && S.closedMonths.size >= months.length;
-    el('collapseAll').textContent = allCollapsed ? 'Expand all' : 'Collapse all';
-    el('collapseAll').dataset.months = JSON.stringify(months);
-    // Say so when rows were merged, or the row count contradicts the strip.
-    const merged = shown.length - groups.length;
-    el('oTotS').textContent = (S.filt==='all'?'All strategies':STRAT[S.filt].n)
-      + (merged>0 ? ` · ${groups.length} rows` : '');
-  } else {
-    // Same month → day → strategy nesting as the closed view. The order log
-    // groups on when the order was PLACED, not when a trade closed, so the two
-    // views bucket different dates and keep separate collapse state.
-    const o = (S.filt==='all' ? S.orders : S.orders.filter(x=>(x.strategy||'')===S.filt))
-      .slice(0, 300);
-
-    // Day derived in local time, because the Time column renders local — using
-    // the raw ISO date would file a late-evening order under the next day.
-    const dayOf = x => {
-      const d = x.created_at ? new Date(x.created_at) : null;
-      if(!d || isNaN(d)) return 'unknown';
-      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    };
-    // An order's value is its size, NOT a gain or a loss — a $2,500 buy is not
-    // a $2,500 loss. Signing it by side and colouring it green/red (an earlier
-    // attempt at this view) made every buy look like a loss and made the month
-    // totals disagree with the Closed P&L tab, because cash flow and profit are
-    // different quantities. Green and red on this page now mean exactly one
-    // thing, the same thing they mean everywhere else in the app: profit and
-    // loss. Order size is neutral.
-    const valOf = x => {
-      const q=parseFloat(x.filled_qty||x.qty||0), p=parseFloat(x.filled_avg_price||x.limit_price||0);
-      return p&&q ? p*q : 0;
-    };
-    const meta = rs => {
-      const b = rs.filter(x=>x.side==='buy').length;
-      return `${rs.length} order${rs.length===1?'':'s'} · ${b} bought / ${rs.length-b} sold`;
-    };
-
-    // Capital deployed — BUYS ONLY. Adding sells too counts the same position
-    // twice: $500 into DLTR that came back as $983 is not $1,483 of trading,
-    // it is $500 of capital used once. The old "traded" total summed both sides
-    // and so ran to roughly double the money that was ever actually committed.
-    const deployed = rs => rs.reduce((a,x)=> x.side==='buy' ? a + valOf(x) : a, 0);
-
-    // Realised P&L for a month, read from the SAME matched round-trips the
-    // Closed P&L tab uses and keyed on the sell date, because that is when a
-    // result is booked. Computed this way the two tabs report the same number
-    // for the same month — which is the whole point of showing it here.
-    // Deliberately month-level only: an order log's day is the day the order
-    // was PLACED, and a position bought on one day and sold on another would
-    // make a day-level profit figure meaningless.
-    const closedRows = allClosed();
-    const realised = mprefix => closedRows.reduce((a,r)=>
-      String(r.sell_date||'').startsWith(mprefix)
-      && (S.filt==='all' || (r.strategy||'')===S.filt) ? a + (r.pnl||0) : a, 0);
-
-    const oMonths = [], oByMonth = new Map();
-    for(const x of o){
-      const d = dayOf(x), m = d==='unknown' ? 'unknown' : d.slice(0,7);
-      if(!oByMonth.has(m)){ oByMonth.set(m, {days:[], byDay:new Map()}); oMonths.push(m); }
-      const M = oByMonth.get(m);
-      if(!M.byDay.has(d)){ M.byDay.set(d, []); M.days.push(d); }
-      M.byDay.get(d).push(x);
-    }
-
-    const oRow = x => {
-      const q=parseFloat(x.filled_qty||x.qty||0), p=parseFloat(x.filled_avg_price||x.limit_price||0);
-      // Side is direction, not outcome — weight distinguishes it instead of
-      // colour, so nothing on this page competes with green-means-profit.
-      return `<tr>
-        <td data-label="Time" class="mut">${x.created_at?new Date(x.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—'}</td>
-        <td data-label="Instrument">${instrument(x)}</td>
-        <td data-label="Strategy">${tag(sof(x))}</td>
-        <td data-label="Side" class="pri ${x.side==='buy'?'':'mut'}" style="font-weight:${x.side==='buy'?600:400}">${(x.side||'').toUpperCase()}</td>
-        <td data-label="Qty" class="num">${q.toFixed(2)}</td>
-        <td data-label="Price" class="num">${p?money(p):'—'}</td>
-        <td data-label="Order value" class="pri num">${p&&q?money(p*q):'—'}</td>
-        <td data-label="Status" class="mut">${x.status||'—'}</td></tr>`;
-    };
-
-    const OHEAD = `<thead><tr><th>Time</th><th>Instrument</th><th>Strategy</th><th>Side</th>
-        <th>Qty</th><th>Price</th><th>Order value</th><th>Status</th></tr></thead>`;
-
-    const oDayBody = (d, rs) => {
-      if(S.filt !== 'all') return rs.map(oRow).join('');
-      const keys = [], by = new Map();
-      for(const x of rs){
-        const k = sof(x) || 'untagged';
-        if(!by.has(k)){ by.set(k, []); keys.push(k); }
-        by.get(k).push(x);
-      }
-      keys.sort((a,b)=>{
-        const ia = SORDER.indexOf(a), ib = SORDER.indexOf(b);
-        return (ia<0?99:ia) - (ib<0?99:ib) || a.localeCompare(b);
-      });
-      return keys.map(k=>{
-        const g    = by.get(k);
-        const key  = d+'|'+k;
-        const open = !S.ordStrats.has(key);
-        const name = (STRAT[k]||{}).n || 'Untagged';
-        return `<tr class="sgroup" data-sg="${key}">
-          <td colspan="5"><span class="chev${open?' open':''}"></span><span
-              style="border-left:3px solid ${(STRAT[k]||{}).c||'var(--muted)'};padding-left:8px">${name}</span>
-            <span class="dmeta">${meta(g)}</span></td>
-          <td colspan="3" class="num mut">${money(deployed(g))}</td></tr>`
-          + (open ? g.map(oRow).join('') : '');
-      }).join('');
-    };
-
-    // The colour coding is not self-evident on an order log the way it is on a
-    // P&L table, so it is stated rather than left to be inferred.
-    const LEGEND = `<div class="mut" style="font-size:11.5px;margin:0 2px 10px">
-        <b>Deployed</b> is capital put to work — the total spent on buys. Sells
-        are not added in, or a position would be counted twice: $500 into a
-        stock that came back as $983 is $500 used, not $1,483 traded.
-        <b>Realised</b> is the profit or loss actually booked from positions
-        closed that month, and matches the Closed P&amp;L tab. Only Realised is
-        ever green or red — order size is neither a gain nor a loss.</div>`;
-
-    el('ordWrap').innerHTML = oMonths.length ? LEGEND + oMonths.map(m=>{
-      const M     = oByMonth.get(m);
-      const all   = M.days.flatMap(d=>M.byDay.get(d));
-      const mOpen = !S.ordMonths.has(m);
-      const mLabel = m==='unknown' ? 'Unknown date'
-        : new Date(m+'-01T00:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-
-      const body = M.days.map(d=>{
-        const rs   = M.byDay.get(d);
-        const open = !S.ordDays.has(d);
-        const label = d==='unknown' ? 'Unknown date'
-          : new Date(d+'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
-        return `<tr class="dgroup" data-day="${d}">
-          <td colspan="5"><span class="chev${open?' open':''}"></span>${label}
-            <span class="dmeta">${meta(rs)}</span></td>
-          <td colspan="3" class="num mut" style="font-weight:500">${money(deployed(rs))}</td></tr>`
-          + (open ? oDayBody(d, rs) : '');
-      }).join('');
-
-      return `<div class="mbox">
-        <div class="mhead" data-month="${m}">
-          <span class="chev${mOpen?' open':''}"></span>
-          <span class="mname">${mLabel}</span>
-          <span class="dmeta">${meta(all)}</span>
-          <span class="dmeta" style="margin-left:auto"
-                title="Total spent on buys. Sells are not added in — the same position would be counted twice.">${money(deployed(all))} deployed</span>
-          <span class="dmeta">Realised</span>
-          <span class="num ${realised(m)?cls(realised(m)):'mut'}"
-                style="font-weight:500;min-width:88px;text-align:right"
-                ${realised(m)?'':'title="Nothing was closed in this month, so nothing was booked"'}
-          >${realised(m)?signed(realised(m)):'$0.00'}</span>
-        </div>
-        ${mOpen ? `<div class="scroll"><table>${OHEAD}<tbody>${body}</tbody></table></div>` : ''}
-      </div>`;
-    }).join('')
-      : `<div class="card"><div class="empty">${S.filt==='all'?'No orders':STRAT[S.filt].n+' has no orders'}</div></div>`;
-
-    const allCollapsed = oMonths.length && S.ordMonths.size >= oMonths.length;
-    el('collapseAll').textContent = allCollapsed ? 'Expand all' : 'Collapse all';
-    el('collapseAll').dataset.months = JSON.stringify(oMonths);
-  }
-}
-
 /* ── signals ───────────────────────────────────────────── */
 /* The picks view is a LEARNING surface, not a portfolio one. Two questions get
    answered: is the bot scanning on schedule, and why was each name a good swing
@@ -1863,45 +1362,6 @@ document.querySelectorAll('#p-calls [data-uni]').forEach(chip => {
   };
 });
 
-el('scanBtn').onclick = () => {
-  const btn=el('scanBtn'), body=el('sig'), prog=el('prog'), bar=prog.querySelector('i');
-  btn.disabled=true; btn.textContent='Scanning…'; prog.style.display='block'; bar.style.width='0';
-  el('scanStat').textContent='Starting'; body.innerHTML='<tr><td class="empty" colspan="9">Screening…</td></tr>';
-  const res=[]; let total=0, done=0;
-  // EventSource cannot set headers, so the READ token goes in the query here.
-  // It is the only place a token rides in a URL; see _presented_token() in
-  // server.py for why that is acceptable for a read-only token.
-  const es=new EventSource(API+'/api/scan/stream'+(readToken()?'?token='+encodeURIComponent(readToken()):''));
-  const finish = msg => { es.close(); btn.disabled=false; btn.textContent='Scan market';
-                          prog.style.display='none'; el('scanStat').textContent=msg; };
-  es.onmessage = e => {
-    let d; try{ d=JSON.parse(e.data); }catch(_){ return; }
-    if(d.failed){ finish('Failed'); logLine('Scan failed: '+d.error,'err');
-      body.innerHTML=`<tr><td class="empty down" colspan="9">Scan failed — ${d.error}</td></tr>`; return; }
-    if(d.status==='downloading'){ total=d.total||0; el('scanStat').textContent=`Screening ${total}`; return; }
-    if(d.progress){ done=d.progress; if(total) bar.style.width=Math.min(100,done/total*100)+'%'; return; }
-    if(d.done){
-      res.sort((a,b)=>b.score-a.score);
-      body.innerHTML = res.length ? res.map(r=>`<tr>
-          <td data-label="Instrument"><span class="sym">${r.ticker}</span>${r.name&&r.name!==r.ticker?`<div class="sub">${r.name}</div>`:''}</td>
-          <td data-label="Strategy">${stag(r.strategy)}</td>
-          <td data-label="Score" class="pri num" style="color:${r.score>=75?'var(--green)':r.score>=60?'var(--head)':'var(--muted)'}">${r.score}</td>
-          <td data-label="Price" class="num">${money(r.price||0)}</td>
-          <td data-label="RSI" class="num">${r.rsi!=null?Number(r.rsi).toFixed(0):'—'}</td>
-          <td data-label="1M" class="num ${cls(r.mom_1m||0)}">${r.mom_1m!=null?pct(r.mom_1m):'—'}</td>
-          <td data-label="3M" class="num ${cls(r.mom_3m||0)}">${r.mom_3m!=null?pct(r.mom_3m):'—'}</td>
-          <td data-label="vs SPY" class="num ${cls(r.rel_strength||0)}">${r.rel_strength!=null?pct(r.rel_strength):'—'}</td>
-          <td data-label="Signal" class="reason mut" style="text-align:left;white-space:normal;max-width:280px">${(r.reasons||[])[0]||''}</td></tr>`).join('')
-        : '<tr><td class="empty" colspan="9">Nothing in a confirmed uptrend right now</td></tr>';
-      finish(`${d.scanned||total} screened · ${res.length} candidates`);
-      logLine(`Scan done — ${d.scanned||total} screened, ${res.length} candidates`,'ok');
-      return;
-    }
-    if(d.ticker) res.push(d);
-  };
-  es.onerror = () => finish('Connection lost');
-};
-
 /* ── strategy ──────────────────────────────────────────── */
 const SCORING = {
   s1:[['Trend structure',20,'Confirmed uptrend + price above EMA50'],['Momentum (3M ROC)',15,'3-month rate of change'],
@@ -1925,28 +1385,10 @@ const BACKTEST = [
 
 function renderStrategy(){
   const caps=S.cfg.per_trade_max_by_strategy||{}, lims=S.cfg.weekly_limit_by_strategy||{}, e=S.exit;
-  el('budgets').innerHTML = ['s1','s2','s3'].map(k=>{
-    const m=STRAT[k], atr=e['stop_atr_mult_'+k];
-    return `<div class="srow">
-      <div class="sname" style="border-left-color:${m.c}">${m.n}</div>
-      <div><div class="sk">Per trade</div><div class="sv num">${caps[k]!=null?money(caps[k]):'—'}</div></div>
-      <div><div class="sk">Weekly limit</div><div class="sv num">${lims[k]!=null?lims[k]:'—'}</div></div>
-      <div><div class="sk">Stop</div><div class="sv num">${atr!=null?atr+'×ATR':'—'}</div></div>
-      <div><div class="sk">Profit ladder</div><div class="sv">${e['profit_ladder_'+k]?'On':'Off'}</div></div></div>`;
-  }).join('')
-  // S4 has no per-trade cap, no weekly limit and no ladder because it never
-  // places an order — auto_trader.py does not import strategy_short, and that
-  // separation IS the safety property. Omitting the row made the engine look
-  // forgotten; four dashes would have made it look misconfigured.
-  + `<div class="srow">
-      <div class="sname" style="border-left-color:${STRAT.s4.c}">${STRAT.s4.n}</div>
-      <div class="snote"><b style="color:var(--s4)">DISPLAY ONLY</b> —
-        no budget, no weekly limit, no order path, and
-        ${S.recs && S.recs.shorts_validated ? 'validated' : '<b>never backtested</b>'}.
-        It scores short candidates for the Calls page and nothing reads them.
-        A short can lose more than the position, which neither the ATR stops
-        nor the Kelly sizing model.</div>
-    </div>`;
+  // The per-strategy BUDGET table (per-trade cap, weekly order limit) was
+  // removed with the trading UI — it describes how much money the bot may
+  // commit, which a signals tool has no business showing. The exit rules and
+  // validation state below stay: they explain the STOP on every call.
 
   const kv=(k,v)=>`<div class="kv"><span class="mut">${k}</span><b class="num">${v}</b></div>`;
   const atrMode = e.stop_mode==='atr';
@@ -2008,41 +1450,10 @@ function renderStrategy(){
     (+13.26% → +15.55%) and hurt S3 (+33.89% → +22.34%), lifting S3's win rate while collapsing its payoff.</p>`;
 }
 
-/* ── engine control ────────────────────────────────────── */
-// The old dashboard had a Stop Engine button in its header; without an
-// equivalent there is no way to halt trading from the UI. This toggles the
-// running instance only — AUTO_TRADE_ENABLED still decides the state it boots
-// into, so a restart reverts to whatever the environment says.
-el('engine').onclick = async () => {
-  const on = !!(S.auto && S.auto.enabled);
-  const verb = on ? 'STOP' : 'START';
-  if(!confirm(`${verb} the auto-trader?\n\n`+
-      (on ? 'No new orders will be placed. Open positions keep their exit rules.'
-          : 'The bot will place orders on its next scheduled scan.')+
-      '\n\nThis affects the running instance only; AUTO_TRADE_ENABLED decides what it boots into.')) return;
-  logLine(`${verb} auto-trader requested`);
-  try{
-    const r = await action(on?'/api/auto/stop':'/api/auto/start', {method:'POST'});
-    if(!r || r.cancelled || r.denied){ load(); return; }
-    const d = await r.json().catch(()=>({}));
-    if(r.ok) logLine(`Auto-trader ${on?'stopped':'started'}`, 'ok');
-    else     logLine(`Failed: ${d.detail||r.status}`, 'err');
-  }catch(err){ logLine('Engine toggle failed: '+err.message,'err'); }
-  load();
-};
+// syncDayBar() went with the trading UI: it mirrored the day's P&L into a
+// sticky mobile bar, and there is no account panel left to mirror. Calls to
+// it are gone from go() and load().
 
-/* Sticky day's P&L. Mirrors the stat strip rather than fetching again, so the
-   two can never disagree; hidden off the dashboard and above 560px. */
-function syncDayBar(){
-  const bar = el('dayBar'); if(!bar) return;
-  const src = el('day');
-  const onDash = document.getElementById('p-dash').classList.contains('on');
-  if(!src || !onDash || window.innerWidth > 560){ bar.style.display='none'; return; }
-  bar.style.display = 'flex';
-  const v = el('dayBarV');
-  v.textContent = src.textContent;
-  v.className = src.className.replace(/\bv\b|\bnum\b/g,'').trim();
-}
 
 /* Device diagnostic. Names the exact reason the phone layout would not be
    applying, rather than leaving it to be guessed at from a screenshot. The
@@ -2075,7 +1486,7 @@ function renderDiag(){
        You are on <b>${location.pathname}</b>, not the main app. Open
        <b>${location.origin + BASE}</b>.</div>` : '');
 }
-addEventListener('resize', () => { if(el('p-logs').classList.contains('on')) renderDiag(); });
+addEventListener('resize', () => { const a=el('p-activity'); if(a && a.classList.contains('on')) renderDiag(); });
 
 /* ── push notifications ────────────────────────────────── */
 /* Permission is requested on a TAP, never on load. Browsers reject unprompted
@@ -2175,7 +1586,6 @@ function applyTheme(t){
 }
 applyTheme(currentTheme());
 el('themeBtn').onclick = () => applyTheme(currentTheme()==='dark' ? 'light' : 'dark');
-addEventListener('resize', syncDayBar);
 
 /* ── boot ──────────────────────────────────────────────── */
 el('tokenSave').onclick = () => {

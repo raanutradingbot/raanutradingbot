@@ -931,17 +931,56 @@ symbol.
 ## 🎨 Dashboard — RaanuTradingBot.html
 Single-file HTML dashboard. No build step required.
 
-### Active Sections
-1. **Overview** — Account cards (portfolio value, P&L, win rate) + equity chart + recent trades
-2. **Portfolio** — Open positions table
-3. **Orders** — Order history with filter
-4. **Live Signals** — Batch scanner with score table + Execute button per row
-5. **Auto Trader** — Enable/disable, scan-now, status, event log
-6. **Engine Logs** — Filterable log
+### ⚠️ SIGNALS ONLY — three tabs, and no way to trade from the UI (7 Dec 2026)
+
+The dashboard was seven tabs, most of them about money rather than signals.
+It is now **three**, and the user's instruction was explicit: *"this tool
+should be only provide signals not buying and selling"*.
+
+| Tab | What it holds |
+|---|---|
+| **Calls** | the product — S1/S2/S3 long, S4 short, S5, setups, each with its plan and replayed odds |
+| **Record** | pick outcomes vs SPY, cached picks, and the scoring / backtest / exit reference |
+| **Activity** | alerts (48h), device diagnostic, session log |
+
+**Removed from the UI:** the Dashboard (account value, booked P&L, positions),
+the Orders page, the Execute buttons, and the engine start/stop pill. Also the
+mobile day's-P&L bar and the per-strategy *budget* table (per-trade cap and
+weekly order limits describe how much money the bot may commit — not a
+signal).
+
+**Why the live scanner went too.** It was the real redundancy: it screened the
+**same curated universe with the same engines** as Calls, just streaming
+rather than cached, and it was where the per-row Execute button lived.
+
+⚠️ **The BACKEND IS UNCHANGED and this was deliberate.** `auto_trader.py`,
+`profit_monitor.py` and the order endpoints all still exist and still work;
+the auto-trader remains DISABLED, as it has always been by default. Nothing
+was deleted, for three reasons: it is reversible by re-adding nav entries,
+`tradeplan.py` imports its stop rule from `profit_monitor.py`, and
+`backtest.py`'s exit configs are the same machinery. **Removing the UI is not
+the same as disabling trading** — if the bot is ever enabled it will trade
+with no screen showing it, which is why `/api/auto/status` is still read and
+surfaced on the Record page's engine panel.
+
+⚠️ `load()` now fetches **five** endpoints, not eight. `/api/account/cash`,
+`/api/portfolio` and `/api/history/orders` were dropped: nothing paints a
+balance, a position or an order, and on an account with stale broker keys
+they produced a steady stream of 502s in the console for data nobody could
+see.
+
+⚠️ **The warning block above the calls is `<details open>`, not `<details>`.**
+Those findings are required to be on the page above the results. The
+`open` attribute is what keeps them there; the collapse exists only so a
+repeat reader on a 375px phone is not scrolling two screens past them, and
+the single most important fact — *no strategy here has beaten SPY
+buy-and-hold* — stays in the always-visible summary even when collapsed.
+**Do not remove `open`, and do not move the findings off the page.**
 
 ### Removed Sections (intentionally)
 - Indicators tab (single-symbol deep analysis) — removed as unused
 - Manual Trade tab — removed as unused
+- Dashboard / Orders / Live Signals scanner — removed 7 Dec 2026, see above
 
 ### Design System
 - **Background:** `#0d0f12` (darkest) → `#1a1e26` (cards)
