@@ -980,6 +980,12 @@ and then the stop-out gets dismissed with it. `PUSH_SCANS=0` disables them.
   variable held *only the PEM*, 1733 chars starting with `-`, so push was dead
   for days while looking configured. `_fcm_info()` accepts both forms now.
 - Generate: `base64 -i ~/.secrets/raanubot-firebase-adminsdk-*.json | tr -d '\n'`
+- **Installed on the box 7 Dec 2026.** `/api/push/status` reports
+  `credentials_valid: true` for `raanubot` — i.e. the key actually mints a
+  token, not merely that the variable is set. Pipe it over stdin rather than
+  putting it on a command line, and recreate the container afterwards
+  (`docker compose up -d --force-recreate raanu`): `env_file` is read when
+  the container is created, so a plain restart can keep the old value.
 
 ### iPhone — the code is ready, Apple is the blocker
 The React Native app is cross-platform and the UI is iOS-clean (the one
@@ -1012,6 +1018,13 @@ second. Registration had worked since day one.
 
 ⚠️ Tokens under 100 chars are rejected at registration. A 5-char `probe` from
 testing was stored permanently and failed on every send until pruned.
+
+**A phone registers itself, and only when asked.** Nothing registers at launch:
+in the app it is Logs → Notifications → **Turn on notifications**, which asks
+for the Android permission, fetches the FCM device token, posts it to
+`/api/push/native/register` and then fires a test. Until someone taps that,
+`/api/push/status` shows `devices: []` with valid credentials — which is
+working-but-unsubscribed, not broken.
 
 ---
 
