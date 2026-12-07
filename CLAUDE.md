@@ -56,6 +56,7 @@ Concretely, in this project:
 ├── strategy2.py           ← S2 breakout engine (Minervini stage-2 / VCP)
 ├── strategy3.py           ← S3 leader-dip engine (Bollinger + MACD mean reversion)
 ├── strategy_short.py      ← S4 breakdown-short engine (DISPLAY ONLY, UNVALIDATED)
+├── setups.py             ← day-trader-skill daily screens (DISPLAY ONLY, UNVALIDATED)
 ├── backtest.py            ← Walk-forward backtester (signal cache + fast sim)
 ├── kelly.py               ← Kelly Criterion position sizing (Quarter Kelly)
 ├── datadir.py             ← Resolves the persistent state dir (volume / local / tmp)
@@ -300,6 +301,74 @@ Wiring this to orders means reworking both first, and a margin account.
 caller is `_build_recommendations()` in `server.py`, which already scores S4
 inline off the shared batch download. A second entry point would be dead code
 and a second thing to keep in step.
+
+---
+
+## 🔎 Daily Screens — setups.py (ported from day-trader-skill)
+
+Five daily-close screens ported from
+[day-trader-skill](https://github.com/Jakeschincariol/day-trader-skill) (MIT),
+added 7 Dec 2026 and shown in a third section on the Calls page.
+
+| Screen | Rule |
+|---|---|
+| `breakout_20d` | last close above **every** close of the prior 20 sessions |
+| `bull_flag` | >10% over the 10 sessions before the last 5, then the last 5 closes inside a 5% range |
+| `reclaim_ma20` | prior close under the 20-day average, last close above it |
+| `oversold` | RSI(14, **Wilder**) below 30 |
+| `oversold_bounce` | RSI was below 30 yesterday and today closed up |
+
+Liquidity gates first, the source's own defaults: price ≥ $5, last session's
+volume ≥ 1,000,000.
+
+### Why only five of that repo's eleven skills
+
+The repo's headline setup is an **opening-range breakout on 5-minute bars**,
+and its entry, exit, sizing and broker skills are all intraday and **long
+only**. Those were deliberately not ported:
+
+- This project is **deliberately not intraday**, and the binding reason is
+  testability — yfinance serves only ~60 days of 1-minute data, so the
+  first/second-half split every engine here had to survive **cannot be run at
+  all** on a minute-scale rule.
+- `profit_monitor.py` polls every 300s, far too slow to manage a position
+  whose stop is one 5-minute bar away.
+- The repo makes **no backtested profitability claim**. Its own worked example
+  fired 33 times for 13 targets, 15 stops and 5 neither, and its README calls
+  that *"close to a coin flip"*, alongside *"Most people who day trade lose
+  money."*
+
+These five run on daily closes, need no data the scan does not already pull,
+and can therefore go through `backtest.py` like everything else. That is the
+entire reason they are the portable subset.
+
+⚠️ **`VALIDATED = False`.** They have been through neither the walk-forward nor
+the both-halves split. `/api/recommendations` returns `setups_validated` and
+the page prints UNVALIDATED, exactly as S4 does. Flip it only when a
+`--robustness` result is written into this file.
+
+⚠️ **A setup is not a call, and the UI must never imply otherwise.** These are
+screens: a pattern is present, not a trade worth taking. The source repo's own
+skill text forbids calling a scan hit "a buy", and this project has its own
+reason to agree — `--sweep-rank` showed the existing score does not rank, so
+inventing a score for a screen would be an ordering neither source supports.
+**`setupRow()` therefore renders no number.** Do not add one.
+
+**Wilder RSI, not `strategy.py.rsi()`.** That helper uses a simple rolling
+mean, which is a different indicator — it reacts faster and crosses 30 on
+different days (9.7 points apart on the module's own random-walk test). The
+point of porting the repo's rules is that they are its rules, so `setups.py`
+implements Wilder's smoothing itself.
+
+**Wiring.** `detect_setups()` is called once per ticker inside
+`_build_recommendations()`, off the same batch download the four scorers use.
+Long calls carry matching screens as confluence tags (`setup_labels`); the
+standalone `setups` list holds only names the engines did **not** already
+surface, so the page never repeats a ticker. Long side only — the short half
+of Calls stays S4. No order path reads any of it.
+
+`python3 setups.py` runs an offline self-test of all five rules, the liquidity
+gates and the failure paths.
 
 ---
 

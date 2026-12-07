@@ -778,12 +778,17 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
     from strategy2 import score_from_df_s2
     from strategy3 import score_from_df_s3
     from strategy_short import score_from_df_short, VALIDATED as SHORT_VALIDATED
+    from setups import detect_setups, VALIDATED as SETUPS_VALIDATED
 
     universe_label, universe = resolve_universe(universe_key)
     bench = benchmark_return_3m()
 
     longs: list[dict] = []
     shorts: list[dict] = []
+    # ticker -> the day-trader-skill screens it matches today. Kept separately
+    # from `longs` because a screen is not a call: it says a pattern is there,
+    # not that the trade is worth taking.
+    setup_hits: dict[str, dict] = {}
     scanned = 0
 
     for i in range(0, len(universe), CHUNK_SIZE):
@@ -804,6 +809,24 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
                     atr_fallback = atr_pct_from_df(df)
                 except Exception:
                     atr_fallback = None
+
+            # The ported daily-close screens (setups.py). One call per
+            # ticker, off the same frame the scorers use — the whole reason
+            # only the repo's daily rules were ported is that they need no
+            # data this scan does not already have.
+            try:
+                sres = detect_setups(df)
+                if sres.get("ok") and sres.get("setups"):
+                    setup_hits[ticker] = {
+                        "ticker":  ticker,
+                        "setups":  sres["setups"],
+                        "labels":  sres.get("labels", []),
+                        "price":   sres.get("price"),
+                        "rsi14":   (sres.get("detail") or {}).get("rsi14"),
+                        "atr_pct": atr_fallback,
+                    }
+            except Exception as e:
+                log.debug(f"[recs] setups {ticker}: {e}")
 
             for scorer, gate, strat in (
                 (score_from_df,    "uptrend",    "s1"),
@@ -832,6 +855,23 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
             except Exception as e:
                 log.debug(f"[recs] s4 {ticker}: {e}")
 
+    # Confluence: tag each long call with any screens the same ticker matched.
+    # This is the useful half — "this S3 leader dip is also a 20-day breakout"
+    # — and it costs nothing, the screens having already run above.
+    for r in longs:
+        hit = setup_hits.get(r.get("ticker"))
+        r["setups"] = hit["setups"] if hit else []
+        r["setup_labels"] = hit["labels"] if hit else []
+
+    # The standalone list is only names the engines did NOT already surface.
+    # Repeating a ticker that is right there in the long column would pad the
+    # page without adding anything.
+    called = {r.get("ticker") for r in longs}
+    setups = [v for k, v in setup_hits.items() if k not in called]
+    for v in setups:
+        v["name"] = get_ticker_name(v["ticker"])
+    setups.sort(key=lambda x: (-len(x.get("setups", [])), x["ticker"]))
+
     longs.sort(key=lambda x: x.get("score", 0), reverse=True)
     shorts.sort(key=lambda x: x.get("score", 0), reverse=True)
 
@@ -850,6 +890,12 @@ def _build_recommendations(universe_key: str = "ndx100") -> dict:
         # walk-forward and both-halves split; S4 has been through neither.
         "shorts_validated": bool(SHORT_VALIDATED),
         "shorts_executable": False,
+        # Daily-close screens ported from the day-trader-skill repo. Like the
+        # short engine these have been through neither the walk-forward nor
+        # the both-halves split, and no order path reads them.
+        "setups": setups,
+        "setups_validated": bool(SETUPS_VALIDATED),
+        "setups_executable": False,
     }
 
 

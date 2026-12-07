@@ -626,6 +626,15 @@ details .inner{padding:0 18px 16px}
 .dispon{display:inline-block;font:600 9px/1 'IBM Plex Mono',monospace;
   letter-spacing:.06em;padding:3px 5px;border:1px solid var(--s4);color:var(--s4);
   border-radius:4px;vertical-align:middle}
+/* Screens ported from the day-trader-skill repo. Deliberately quieter than a
+   score: a setup says a pattern is present, not that the trade is worth
+   taking, and it must not read as a stronger signal than the engines. */
+.dispon.warnish{border-color:var(--warn);color:var(--warn)}
+.setups{border-left:3px solid var(--warn);padding-left:8px}
+.setup{display:inline-block;font:500 10px/1 'IBM Plex Mono',monospace;
+  padding:3px 6px;margin:2px 3px 0 0;border:1px solid var(--line);
+  border-radius:4px;color:var(--muted);white-space:nowrap}
+.crow .ctags{margin-top:4px}
 </style>
 
 <div id="dayBar"><span class="lbl">Day&#39;s P&amp;L</span><b id="dayBarV">—</b></div>
@@ -748,6 +757,10 @@ details .inner{padding:0 18px 16px}
         <li><b>Short calls are unvalidated and display only.</b> S4 has never been through
             <code>backtest.py</code>. There is no short order path: a short can lose more than
             the position, which neither the ATR stops nor the Kelly sizing model.</li>
+        <li><b>A setup is not a call.</b> The screens below are the daily-close rules from the
+            <code>day-trader-skill</code> repo. They say a pattern is present, nothing more —
+            that repo makes no backtested profitability claim, and these have not been through
+            <code>backtest.py</code> here either. Long side only, no order path.</li>
       </ul>
     </div>
 
@@ -762,6 +775,16 @@ details .inner{padding:0 18px 16px}
         <div class="card" id="callShort"><div class="empty">Loading…</div></div>
       </div>
     </div>
+
+    <h3 class="setups" style="margin:18px 0 8px;font-size:13px;font-weight:600">
+      Setups <span class="n" id="nSetup" style="font:600 11px/1 'IBM Plex Mono',monospace;color:var(--muted)">—</span>
+      <span class="dispon warnish">UNVALIDATED</span></h3>
+    <p style="margin:0 0 8px;font-size:11.5px;color:var(--muted);line-height:1.6">
+      Daily-close screens ported from <code>day-trader-skill</code>: 20-day breakout, bull flag,
+      reclaimed MA20, oversold, oversold bounce. Only names the engines above did <em>not</em>
+      already surface — where a call and a screen agree, the tag is on the call itself.
+    </p>
+    <div class="card" id="callSetups"><div class="empty">Loading…</div></div>
   </section>
 
   <!-- ─────────── SIGNALS ─────────── -->
@@ -1642,6 +1665,9 @@ function callRow(r, side){
       <div><span class="csym">${sym}</span> ${stag(r.strategy)}</div>
       ${nm}
       <div class="cwhy">${why}</div>
+      ${(r.setup_labels||[]).length
+        ? `<div class="ctags">${r.setup_labels.map(t=>`<span class="setup">${t}</span>`).join('')}</div>`
+        : ''}
     </div>
     <div>
       <div class="cnum" style="color:${side==='short'?'var(--s4)':'var(--green)'}">${r.score}</div>
@@ -1650,6 +1676,27 @@ function callRow(r, side){
            · ATR ${r.atr_pct!=null?Number(r.atr_pct).toFixed(1)+'%':'—'}</div>
       <div class="cmeta">3M <span class="${cls(r.mom_3m||0)}">${r.mom_3m!=null?pct(r.mom_3m):'—'}</span>
            · SPY <span class="${relCls}">${rel!=null?pct(rel):'—'}</span></div>
+    </div>
+  </div>`;
+}
+
+/* A screen hit, with no score. There is deliberately no number here: the
+   source repo forbids calling a scan hit a buy, and --sweep-rank showed this
+   project's own score does not rank — inventing one for a screen would be a
+   ranking neither source supports. */
+function setupRow(r){
+  const sym = r.ticker || '—';
+  const nm  = r.name && r.name !== sym ? `<div class="csub">${r.name}</div>` : '';
+  return `<div class="crow">
+    <div class="cmain">
+      <div><span class="csym">${sym}</span></div>
+      ${nm}
+      <div class="ctags">${(r.labels||[]).map(t=>`<span class="setup">${t}</span>`).join('')}</div>
+    </div>
+    <div>
+      <div class="cmeta">${money(r.price||0)}</div>
+      <div class="cmeta">RSI ${r.rsi14!=null?Number(r.rsi14).toFixed(0):'—'}
+           · ATR ${r.atr_pct!=null?Number(r.atr_pct).toFixed(1)+'%':'—'}</div>
     </div>
   </div>`;
 }
@@ -1665,6 +1712,13 @@ function paintCalls(d){
   el('callShort').innerHTML = S.length
     ? S.slice(0,CALL_CAP).map(r=>callRow(r,'short')).join('')
     : '<div class="empty">Nothing in a confirmed downtrend over the threshold</div>';
+
+  const U = d.setups || [];
+  el('nSetup').textContent = U.length
+    ? `${U.length} matched` + (U.length>CALL_CAP?` · top ${CALL_CAP}`:'') : '0';
+  el('callSetups').innerHTML = U.length
+    ? U.slice(0,CALL_CAP).map(setupRow).join('')
+    : '<div class="empty">No screen matched a name the engines missed</div>';
 
   // The benchmark belongs on screen: relative strength is measured against it,
   // so "lagging SPY by 30pp" means something different when SPY is itself down.
