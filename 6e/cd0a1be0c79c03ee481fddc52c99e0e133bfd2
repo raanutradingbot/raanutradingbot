@@ -1,0 +1,19 @@
+mobile/app.json
+  s_d3bdc89309ccbf::t_dd87a83e71b5b7 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "6ecd0a1be0c79c03ee481fddc52c99e0e133bfd2",
+  "prompts": {},
+  "sessions": {
+    "s_d3bdc89309ccbf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_d3bdc89309ccbf",
+        "model": "unknown"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
