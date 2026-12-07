@@ -1,0 +1,26 @@
+CLAUDE.md
+  s_373c128c1b0736::t_05c300b4aac07e 384,650,672,687-712
+  s_373c128c1b0736::t_4be950453a6340 713
+README.md
+  s_373c128c1b0736::t_05c300b4aac07e 28-29
+scanner.py
+  s_373c128c1b0736::t_e7b6ff8a4cdc2e 414-448
+RaanuTradingBot.html
+  s_373c128c1b0736::t_05c300b4aac07e 741,1647,1877
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "efc2483695ad9b3d761b42c85aa25c24a648805f",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
