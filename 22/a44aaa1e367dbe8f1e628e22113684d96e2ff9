@@ -1,0 +1,30 @@
+RaanuTradingBot.html
+  s_373c128c1b0736::t_439bb6190544f1 781-789
+  s_373c128c1b0736::t_ce97bea74162f4 61,82,94
+  s_373c128c1b0736::t_ec809fbbdb20a2 962,1700-1704
+server.py
+  s_373c128c1b0736::t_3882d2121145d4 764-766,784-785,842-844,854-858,872-878,889-892,952-957
+CLAUDE.md
+  s_373c128c1b0736::t_c018822006664d 59,310-399,1298
+strategy5.py
+  s_373c128c1b0736::t_331099d6ba81e5 1-70,105-371
+  s_373c128c1b0736::t_0de1cf8a64327e 71-104
+backtest.py
+  s_373c128c1b0736::t_45ae89b68b0a8b 50,190-193,717
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "22a44aaa1e367dbe8f1e628e22113684d96e2ff9",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
