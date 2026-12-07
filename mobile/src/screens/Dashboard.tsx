@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, ActivityIndicator,
-         Pressable, Alert, Modal, TextInput } from 'react-native';
-import { api, tradeAction } from '../api';
-import { money, signed, pct, isUp, sof } from '../format';
+import React from 'react';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
+import { api } from '../api';
+import { money, sof } from '../format';
 import { Card, H2, Muted, PL, useTheme, Tag, styles } from '../ui';
 import { type as T } from '../theme';
 
@@ -24,33 +23,19 @@ export default function Dashboard({ refreshing, onRefresh, data }: any) {
     return <View style={{ flex: 1, justifyContent: 'center' }}><ActivityIndicator color={t.accent} /></View>;
   }
 
-  // Exit flow: confirm the specific position, then ask for the trade PIN.
-  // Two steps on purpose — one tap should never be able to close a position,
-  // and the PIN is held only for the duration of the request.
-  const [exiting, setExiting] = useState<any>(null);
-  const [pin, setPin] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const confirmExit = (p: any) => {
-    Alert.alert(
-      `Exit ${p.ticker}?`,
-      `Sell ${p.quantity.toFixed(2)} at market.\nCurrent P&L ${signed(p.ppl || 0)}.`,
-      [{ text: 'Cancel', style: 'cancel' },
-       { text: 'Exit position', style: 'destructive', onPress: () => { setPin(''); setExiting(p); } }],
-    );
-  };
-
-  const doExit = async () => {
-    if (!pin.trim() || !exiting) return;
-    setBusy(true);
-    const r = await tradeAction('/api/orders/sell', pin.trim(),
-                                { ticker: exiting.ticker, quantity: exiting.quantity });
-    setBusy(false);
-    if (r.status === 403) Alert.alert('Rejected', 'That trade PIN was not accepted.');
-    else if (r.ok) { Alert.alert('Exit submitted', `${exiting.ticker} sell order placed.`); onRefresh?.(); }
-    else Alert.alert('Failed', (r.data as any)?.detail || `Server returned ${r.status}`);
-    setExiting(null); setPin('');
-  };
+  // ⚠️ THE EXIT FLOW WAS REMOVED 7 Dec 2026. This app is a SIGNALS monitor:
+  // it reports what the engines found and what the account is doing, and it
+  // places no orders. The web dashboard lost its buy and sell controls in the
+  // same change, and leaving a sell here would have meant the one screen most
+  // likely to be open on a phone was still the only thing that could move
+  // money.
+  //
+  // What went with it: a long-press "exit position" gesture, the trade-PIN
+  // modal, and `tradeAction()` in api.ts — this was its ONLY caller, so the
+  // X-Trade-Token path is now absent from the app entirely. The server still
+  // enforces that header on every non-GET; nothing here sends one.
+  //
+  // The read passphrase is unaffected: it is stored, and it is read-only.
 
   const openPl = pos.reduce((a, p) => a + (p.ppl || 0), 0);
   const cost = pos.reduce((a, p) => a + (p.averagePrice || 0) * p.quantity, 0);
@@ -137,7 +122,7 @@ export default function Dashboard({ refreshing, onRefresh, data }: any) {
             const pl = p.ppl ?? (ltp - p.averagePrice) * p.quantity;
             const ch = ((ltp - p.averagePrice) / p.averagePrice) * 100;
             return (
-              <Pressable key={p.ticker + i} onLongPress={() => confirmExit(p)} delayLongPress={450}
+              <View key={p.ticker + i}
                 style={{ padding: 13, borderBottomWidth: i === pos.length - 1 ? 0 : 1,
                          borderBottomColor: t.line2 }}>
                 <View style={styles.rowBetween}>
@@ -155,46 +140,11 @@ export default function Dashboard({ refreshing, onRefresh, data }: any) {
                   <Muted style={{ fontSize: 14 }}>Value {money(ltp * p.quantity)}</Muted>
                   <Muted style={{ fontSize: 14 }}>LTP {money(ltp)}</Muted>
                 </View>
-              </Pressable>
+              </View>
             );
           })}
-        {pos.length > 0 && (
-          <Muted style={{ fontSize: 13, textAlign: 'center', paddingVertical: 10 }}>
-            Press and hold a position to exit it
-          </Muted>
-        )}
       </Card>
 
-      <Modal visible={!!exiting} transparent animationType="fade"
-             onRequestClose={() => setExiting(null)}>
-        <View style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 26 }}>
-          <View style={{ backgroundColor: t.card, borderRadius: 14, padding: 20 }}>
-            <Text style={{ color: t.head, fontSize: 18, fontWeight: '700' }}>
-              Exit {exiting?.ticker}
-            </Text>
-            <Muted style={{ fontSize: 14.5, marginTop: 6, lineHeight: 20 }}>
-              Enter your trade PIN. It is used for this order only and never saved.
-            </Muted>
-            <TextInput value={pin} onChangeText={setPin} placeholder="Trade PIN"
-              placeholderTextColor={t.muted} secureTextEntry autoCapitalize="characters"
-              style={{ backgroundColor: t.bg, borderColor: t.line, borderWidth: 1, borderRadius: 10,
-                       padding: 13, fontSize: 16, color: t.text, marginTop: 14 }} />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-              <Pressable onPress={() => setExiting(null)} style={{ flex: 1, padding: 13, borderRadius: 10,
-                         borderWidth: 1, borderColor: t.line, alignItems: 'center' }}>
-                <Text style={{ color: t.muted, fontSize: 15.5 }}>Cancel</Text>
-              </Pressable>
-              <Pressable onPress={doExit} disabled={busy}
-                style={{ flex: 1, padding: 13, borderRadius: 10, alignItems: 'center',
-                         backgroundColor: busy ? t.muted : t.red }}>
-                <Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '600' }}>
-                  {busy ? 'Selling…' : 'Sell at market'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </ScrollView>
   );
 }

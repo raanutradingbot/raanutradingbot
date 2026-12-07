@@ -79,26 +79,27 @@ export async function post<T = any>(path: string, body?: any): Promise<T> {
 }
 
 /**
- * Actions that move money. The trade PIN is passed in per call and NEVER
- * stored — not in AsyncStorage, not in a module variable that outlives the
- * request. A borrowed or stolen phone should not be able to sell a position,
- * which is the whole reason the two secrets are separate.
+ * ⚠️ `tradeAction()` WAS HERE, AND IS GONE (7 Dec 2026).
+ *
+ * It was the only thing in the app that sent `X-Trade-Token`, and its only
+ * caller was the long-press "exit position" gesture on the Dashboard. Both
+ * went in the same change that made the web dashboard signals-only: this tool
+ * reports what the engines found, and places no orders.
+ *
+ * So the trade PIN is not merely unused here — there is no code path that can
+ * send one. A borrowed phone cannot sell a position even if the thief knows
+ * the PIN, which is stronger than the old "never stored" promise was.
+ *
+ * ⚠️ THE SERVER IS UNCHANGED and still enforces the PIN on every non-GET
+ * /api/** by method, not by a path list. Removing the client is not disabling
+ * the endpoint: `/api/orders/sell` still exists and still works for anything
+ * that presents both secrets. If a sell is ever wanted back on the phone,
+ * restore this function — do not loosen the server.
+ *
+ * `post()` above stays: push registration and its self-test are POSTs that the
+ * server deliberately exempts (_READ_TOKEN_POSTS), because gating "is push
+ * working?" behind the trade PIN made it unanswerable without placing a trade.
  */
-export async function tradeAction<T = any>(path: string, pin: string, body?: any): Promise<{
-  ok: boolean; status: number; data: T | null;
-}> {
-  const r = await fetch(host() + path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(_pass ? { Authorization: `Bearer ${_pass}` } : {}),
-      'X-Trade-Token': pin,
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await r.json().catch(() => null);
-  return { ok: r.ok, status: r.status, data };
-}
 
 // ---- endpoint shapes actually used by the screens ----
 export const api = {

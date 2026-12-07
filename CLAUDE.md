@@ -68,7 +68,7 @@ Concretely, in this project:
 ├── manifest.webmanifest   ← PWA manifest (installable from Chrome/Safari)
 ├── icons/                 ← App icons: web, PWA, TWA, native
 ├── mobile/                ← React Native app (Expo, package app.raanu.mobile)
-│   ├── src/api.ts         ←   read passphrase stored; trade PIN NEVER stored
+│   ├── src/api.ts         ←   read passphrase stored; NO trade-PIN path at all
 │   ├── src/push.ts        ←   FCM device-token registration
 │   └── apply-signing.sh   ←   re-applies release signing (prebuild wipes android/)
 ├── twa/                   ← Bubblewrap TWA wrapper (Play Store)
@@ -963,6 +963,25 @@ the same as disabling trading** — if the bot is ever enabled it will trade
 with no screen showing it, which is why `/api/auto/status` is still read and
 surfaced on the Record page's engine panel.
 
+⚠️ **The Android app lost its sell in the same change** (7 Dec 2026). A
+long-press on a position opened a trade-PIN modal and called
+`/api/orders/sell`; that gesture, the modal and `tradeAction()` in
+`mobile/src/api.ts` are gone. `tradeAction()` was the **only** caller, so
+`X-Trade-Token` is now absent from the app entirely — a borrowed phone cannot
+sell even if the thief knows the PIN, which is stronger than the old "never
+stored" promise. The phone was the screen most likely to be open, so leaving
+the sell there would have meant the signals-only rule held everywhere except
+where it mattered.
+
+`post()` stays in `api.ts`: push registration and its self-test are POSTs the
+server deliberately exempts (`_READ_TOKEN_POSTS` in `server.py`), because
+gating *"is push working?"* behind the trade PIN made it unanswerable without
+placing a trade. Those are the only non-GETs the app still sends.
+
+⚠️ **This is not shipped.** The web change deployed with `./deploy-oracle.sh`;
+the app needs a separate `./deploy-mobile.sh` to the Play internal track, and
+until that runs, installed phones keep the sell button.
+
 ⚠️ `load()` now fetches **five** endpoints, not eight. `/api/account/cash`,
 `/api/portfolio` and `/api/history/orders` were dropped: nothing paints a
 balance, a position or an order, and on an account with stale broker keys
@@ -1388,8 +1407,15 @@ git push
 - [ ] `PER_TRADE_MAX_USD=2500` still binds on every candidate, so per-trade risk
       is compressed but not equalised — needs ~$10k for `MAX_POSITION_PCT` to
       become the real limit
-- [ ] Dashboard sell button for open positions (the native app has one —
-      long-press a position, PIN prompted per action and never stored)
+- [x] **Sell removed from the native app too — 7 Dec 2026.** The pending item
+      here used to be *"add a sell button to the web dashboard; the native app
+      has one"*. It was resolved in the opposite direction: both are
+      signals-only now, and the app has no trade-PIN path left. Shipping it
+      needs a `./deploy-mobile.sh` release.
+- [ ] The native app still mirrors the OLD six-screen layout (Dashboard,
+      Orders, Signals, Strategy, Alerts, Logs) and has **no Calls screen** —
+      no S4/S5, no trade plans, no replayed odds. The web app is three
+      signals-only tabs; the phone has not followed it.
 - [ ] News sentiment scoring (currently no real data source)
 - [x] **Play Store: internal testing only — decided 16 Aug 2026.** Not a
       staging step toward production; this is the end state.
