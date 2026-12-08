@@ -104,13 +104,34 @@ export async function post<T = any>(path: string, body?: any): Promise<T> {
 // ---- endpoint shapes actually used by the screens ----
 export const api = {
   health: () => get('/api/health'),
-  cash: () => get('/api/account/cash'),
-  portfolio: () => get('/api/portfolio'),
-  orders: (limit = 200) => get(`/api/history/orders?limit=${limit}`),
+  // ⚠️ cash / portfolio / orders WERE HERE and are gone (7 Dec 2026). They
+  // fed the account screen and the order-history tree, both of which went
+  // with the signals-only change: a balance, a position and an order are
+  // ledger entries, not signals. The endpoints still exist server-side and
+  // are read-only GETs — this is the client choosing not to read the
+  // account, not a capability being removed. The web dashboard dropped the
+  // same three from its own loader.
   autoStatus: () => get('/api/auto/status'),
   compare: () => get('/api/strategy/compare'),
   exitConfig: () => get('/api/exit-config'),
   outcomes: (limit = 40) => get(`/api/picks/outcomes?limit=${limit}`),
+
+  /**
+   * The Calls screen's whole payload: S1/S2/S3 long calls, S4 shorts, S5,
+   * the daily setups screens, and each long call's trade plan and replayed
+   * odds — all from ONE scan. Calling the engines separately would pull the
+   * same tickers from Yahoo four times for one view.
+   *
+   * ⚠️ 90s, not the 20s default. A cold build rescans the universe: ~7s for
+   * the Nasdaq-100 and ~35s for the curated 472. The server caches for
+   * REC_TTL_SEC (900) and rebuilds lazily under a lock, so a warm fetch is
+   * milliseconds — but the first one after a restart is not, and aborting it
+   * at 20s showed an empty screen while the scan it had already paid for
+   * completed on the server.
+   */
+  recommendations: (universe = 'ndx100', refresh = false) =>
+    get(`/api/recommendations?universe=${universe}${refresh ? '&refresh=true' : ''}`,
+        90000),
   notifications: () => get('/api/notifications'),
   pushKey: () => get('/api/push/key'),
   pushSubscribe: (sub: any) => post('/api/push/subscribe', sub),

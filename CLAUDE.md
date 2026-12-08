@@ -68,8 +68,13 @@ Concretely, in this project:
 ├── manifest.webmanifest   ← PWA manifest (installable from Chrome/Safari)
 ├── icons/                 ← App icons: web, PWA, TWA, native
 ├── mobile/                ← React Native app (Expo, package app.raanu.mobile)
+│   ├── App.tsx            ←   shell: unlock, theme, THREE tabs, one shared load
 │   ├── src/api.ts         ←   read passphrase stored; NO trade-PIN path at all
+│   ├── src/reference.ts   ←   the static scoring / backtest tables Record shows
 │   ├── src/push.ts        ←   FCM device-token registration
+│   ├── src/screens/Calls.tsx     ←  the product; owns its own fetch
+│   ├── src/screens/Record.tsx    ←  outcomes, cached picks, reference, engine
+│   ├── src/screens/Activity.tsx  ←  alerts, notifications, events, device
 │   └── apply-signing.sh   ←   re-applies release signing (prebuild wipes android/)
 ├── twa/                   ← Bubblewrap TWA wrapper (Play Store)
 ├── Dockerfile             ← container image for the box (owns the start command)
@@ -982,6 +987,69 @@ placing a trade. Those are the only non-GETs the app still sends.
 the app needs a separate `./deploy-mobile.sh` to the Play internal track, and
 until that runs, installed phones keep the sell button.
 
+### 📱 The app is three tabs too — 8 Dec 2026
+
+Removing the sell left the app still wearing the shape the web app had
+abandoned: six screens (Dashboard, Orders, Signals, Strategy, Alerts, Logs)
+and **no Calls screen at all** — the phone could not show S4, S5, the daily
+setups, the trade plans or the replayed odds, which is the entire product.
+It now mirrors the web's three.
+
+| Tab | What it holds | Replaces |
+|---|---|---|
+| **Calls** | S1/S2/S3 long, S4 short, S5, setups, each with plan + odds | *nothing — this did not exist* |
+| **Record** | outcomes vs SPY, cached picks, scoring / backtest / exit reference, engine panel | Signals + Strategy |
+| **Activity** | alerts (48h), notifications, engine events, device | Alerts + Logs |
+
+**Dashboard and Orders are gone, not moved.** The account panel (invested,
+current, free cash, open positions) and the closed-P&L / order-history tree
+are ledgers, not signals — exactly what the web dropped. `load()` is **six**
+endpoints, not nine: `/api/account/cash`, `/api/portfolio` and
+`/api/history/orders` went with them, and `api.cash/portfolio/orders` are
+gone from `src/api.ts`. The endpoints still exist server-side; the client has
+stopped reading the account.
+
+⚠️ **Calls owns its own loader, and that is not an inconsistency.** Every
+other screen reads App.tsx's shared 30-second cycle. `/api/recommendations`
+is a whole-universe scan behind a 900s server cache, so putting it on that
+cycle would rescan for a screen nobody has open. It refreshes on focus, on
+pull, and every 60s **while focused** — `useFocusEffect`'s cleanup stops the
+timer, which is the app's equivalent of the web page's visibility check. Its
+`get()` timeout is **90s**, not the 20s default: a cold curated-472 build
+takes ~35s and aborting at 20s showed an empty screen while the scan it had
+already paid for finished on the server.
+
+⚠️ **Three rules carried over from the web, which are findings and not
+styling:**
+
+1. **The warning block is on the screen, above the results.** `WarnBox` in
+   `ui.tsx` keeps the headline — *no strategy here has beaten SPY
+   buy-and-hold in any test* — **outside** the collapse, so it survives a
+   reader folding the bullets away. `defaultOpen` is true. This mirrors
+   `<details open>`; do not change either.
+2. **`SetupRow` renders no number.** A screen says a pattern is present, not
+   that a trade is worth taking, and `--sweep-rank` showed this project's own
+   score does not rank. Do not add one.
+3. **Nothing sorts or filters by `edge_pp`.** The replayed odds have never
+   been tested as a ranking, and the whole lesson of `--sweep-rank` is that a
+   plausible-looking score failed to rank. The screen takes the server's
+   score order and caps each section at 12.
+
+Also fixed while porting, both one-liners in `RaanuTradingBot.html`:
+`--warn` was **used six times and never defined**, so every declaration
+naming it was invalid and dropped — the warning box had no amber edge and the
+UNVALIDATED chips no colour; and the engine panel read `min_signal_score`
+where `/api/auto/status` reports **`min_score`**, so that row had always
+printed an em dash.
+
+⚠️ **Verified against the live API, not just typechecked.** `npx tsc
+--noEmit` passes, and all three tabs were rendered at 375×812 through
+`expo start --web` against `https://raanu.duckdns.org` — 35 longs over 60
+(top 12 shown), 20 shorts each carrying NO ORDER PATH and no plan, 8 setups
+with no score, the live exit config (ladder on/on/**off** for S3) and
+`auto-trade off · PAPER · /data`. **Still not shipped:** that needs
+`./deploy-mobile.sh` to the Play internal track.
+
 ⚠️ `load()` now fetches **five** endpoints, not eight. `/api/account/cash`,
 `/api/portfolio` and `/api/history/orders` were dropped: nothing paints a
 balance, a position or an order, and on an account with stale broker keys
@@ -1412,10 +1480,14 @@ git push
       has one"*. It was resolved in the opposite direction: both are
       signals-only now, and the app has no trade-PIN path left. Shipping it
       needs a `./deploy-mobile.sh` release.
-- [ ] The native app still mirrors the OLD six-screen layout (Dashboard,
-      Orders, Signals, Strategy, Alerts, Logs) and has **no Calls screen** —
-      no S4/S5, no trade plans, no replayed odds. The web app is three
-      signals-only tabs; the phone has not followed it.
+- [x] **The native app is three signals-only tabs — 8 Dec 2026.** Calls,
+      Record and Activity, matching the web. Built and verified against the
+      live API; not yet released to the Play internal track.
+- [ ] `notifier.py` still writes *"Score ≥ 75 = high conviction. Review and
+      act."* into every CONFIDENT BUY alert. `--sweep-rank` found the opposite
+      — raising the bar 60 → 70 → 80 took alpha +3.20% → +2.55% → **−4.65%**.
+      Both screens now print that finding while the push notification
+      contradicts it, and the notification is the one read first.
 - [ ] News sentiment scoring (currently no real data source)
 - [x] **Play Store: internal testing only — decided 16 Aug 2026.** Not a
       staging step toward production; this is the end state.

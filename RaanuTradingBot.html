@@ -59,6 +59,11 @@
   /* S3 moves off violet — it would now be indistinguishable from the accent.
      Blue is free precisely because the accent stopped being blue. */
   --s1:#2f9e44; --s2:#f0a02e; --s3:#2f80ed; --s4:#d6336c; --s5:#8b5cf6;
+  /* --warn was USED six times and never defined, so every declaration
+     naming it was invalid and dropped — the warnbox lost its amber edge
+     and the UNVALIDATED chips lost their colour. The value is the one
+     CLAUDE.md's design system already specifies. */
+  --warn:#f59e0b;
   --hover:#efe7fc; --btn-off:#cabbe8;
   --shadow:rgba(105,65,198,.06); --shadow-lg:rgba(105,65,198,.12);
 }
@@ -80,6 +85,7 @@
   --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
   --green:#3ecf6a; --red:#ff6a4d;
   --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595; --s5:#a78bfa;
+  --warn:#fbbf24;
   --hover:#241d38; --btn-off:#3a3350;
   --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
 }
@@ -92,6 +98,7 @@
     --accent:#a189f0; --accent-bg:#241d38; --accent-dark:#b9a6f5;
     --green:#3ecf6a; --red:#ff6a4d;
     --s1:#3ecf6a; --s2:#f5b942; --s3:#5b9cf5; --s4:#f06595; --s5:#a78bfa;
+  --warn:#fbbf24;
     --hover:#241d38; --btn-off:#3a3350;
     --shadow:rgba(0,0,0,.45); --shadow-lg:rgba(0,0,0,.6);
   }
@@ -1412,7 +1419,9 @@ function renderStrategy(){
   el('engineCfg').innerHTML =
     kv('Auto-trade', S.auto&&S.auto.enabled?'On':'Off') +
     kv('Mode', ((S.health.mode)||'—').toUpperCase()) +
-    kv('Min signal score', c.min_signal_score??'—') +
+    // min_score, not min_signal_score: the env var is MIN_SIGNAL_SCORE but
+    // /api/auto/status reports min_score, so this printed '—' forever.
+    kv('Min signal score', c.min_score??'—') +
     kv('Scans', '03:30 ET · 09:35 ET · 11:00 ET') +
     kv('Universe', '463 scanned of 472 curated') +
     kv('Position sizing', 'min(strategy cap, 10% free cash)') +

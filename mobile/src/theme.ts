@@ -30,6 +30,9 @@ export const light = {
   s1: '#2f9e44',
   s2: '#f0a02e',
   s3: '#2f80ed',
+  s4: '#d6336c',
+  s5: '#8b5cf6',
+  warn: '#f59e0b',
 };
 
 export const dark: Theme = {
@@ -49,6 +52,9 @@ export const dark: Theme = {
   s1: '#3ecf6a',
   s2: '#f5b942',
   s3: '#5b9cf5',
+  s4: '#f06595',
+  s5: '#a78bfa',
+  warn: '#fbbf24',
 };
 
 /** Type scale. Raised twice on the web after the owner needed a magnifier;
@@ -63,8 +69,27 @@ export const type = {
   small: 15,
 };
 
-export const STRAT: Record<string, { name: string; short: string; key: keyof Theme }> = {
-  s1: { name: 'S1 Pullback', short: 'S1', key: 's1' },
-  s2: { name: 'S2 Breakout', short: 'S2', key: 's2' },
-  s3: { name: 'S3 Leader Dip', short: 's3' as any, key: 's3' },
+/**
+ * The five engines, in the same words and colours the web dashboard uses.
+ *
+ * `tested` is not decoration. S1/S2/S3 have been through `backtest.py`'s
+ * walk-forward and its both-halves split; S4 and the daily setups have been
+ * through NEITHER, and S5 went through both and FAILED (negative alpha at
+ * every stop setting). The screen has to be able to say which is which, so it
+ * reads this rather than a hardcoded literal — and the server sends its own
+ * `shorts_validated` / `s5_validated` / `setups_validated` flags, which win
+ * over anything written here.
+ */
+export const STRAT: Record<string, {
+  name: string; short: string; key: keyof Theme; tested: boolean;
+}> = {
+  s1: { name: 'S1 Pullback',   short: 'S1', key: 's1', tested: true },
+  s2: { name: 'S2 Breakout',   short: 'S2', key: 's2', tested: true },
+  s3: { name: 'S3 Leader Dip', short: 'S3', key: 's3', tested: true },
+  s4: { name: 'S4 Breakdown',  short: 'S4', key: 's4', tested: false },
+  s5: { name: 'S5 Snapback',   short: 'S5', key: 's5', tested: false },
 };
+
+/** Conviction order, and the order the trade loop runs and allocates cash in.
+ *  S3 leads because it is the only engine profitable in both halves. */
+export const LONG_ORDER = ['s3', 's1', 's2'] as const;
