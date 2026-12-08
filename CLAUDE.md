@@ -1421,6 +1421,25 @@ shadowed".
 
 Production release is deliberately unreachable from the script.
 
+⚠️ **The upload is chunked, and `resumable=True` alone did not do that.**
+The first real release (8 Dec 2026, versionCode 9) failed with
+`timeout: The read operation timed out` **after** a clean, correctly signed
+55 MB build — which reads like a broken build and was not one.
+`MediaFileUpload`'s default chunk size is 100 MB, larger than the bundle, so
+the "resumable" upload was a **single 55 MB PUT**: one request, nothing to
+resume, and one socket timeout discarded the lot. `tools/play_upload.py` now
+uploads in 4 MB chunks with per-chunk retries, sets a 300s socket timeout,
+and prints progress — a silent multi-minute upload is indistinguishable from
+a hung one, which is exactly how the failure looked.
+
+⚠️ **A failed upload is not a reason to re-run `./deploy-mobile.sh`.** The
+script bumps the version code on *every* run, so re-running it discards a
+perfectly good bundle and burns a code. Retry the upload alone:
+`python3 tools/play_upload.py <aab> <versionCode>`. The script now prints
+that exact line on failure. A timed-out upload consumes nothing: the edit is
+never committed, so the version code stays free — verified before retrying
+vc9, which uploaded fine on the second attempt.
+
 ---
 
 ## 🗃 Git Workflow
@@ -1475,6 +1494,9 @@ git push
 - [ ] `PER_TRADE_MAX_USD=2500` still binds on every candidate, so per-trade risk
       is compressed but not equalised — needs ~$10k for `MAX_POSITION_PCT` to
       become the real limit
+- [x] **Released to the Play internal track — 8 Dec 2026, versionCode 9.**
+      The three-tab signals-only app is on testers' phones. The internal
+      track reports exactly one version code, and production has no release.
 - [x] **Sell removed from the native app too — 7 Dec 2026.** The pending item
       here used to be *"add a sell button to the web dashboard; the native app
       has one"*. It was resolved in the opposite direction: both are
