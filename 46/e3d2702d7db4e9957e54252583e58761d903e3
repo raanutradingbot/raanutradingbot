@@ -1,0 +1,43 @@
+mobile/src/screens/Calls.tsx
+  s_373c128c1b0736::t_4d4f84ad242359 214-222,225-227,229-235,237-241
+  s_373c128c1b0736::t_f5da9fa7acbd25 1-213,223-224,228,236,242-445
+mobile/src/theme.ts
+  s_373c128c1b0736::t_d3578fb46940bc 33-35,55-57,72-90,92-95
+mobile/App.tsx
+  s_373c128c1b0736::t_1eebb5a6262878 101-112,119,150-154,261-264,266,289-292
+  s_373c128c1b0736::t_f15809c27457ce 4-29,46-48,57,60-64,69,73-75,77,79-81
+  s_373c128c1b0736::t_b8e98b3bf8c37e 40
+mobile/src/reference.ts
+  s_373c128c1b0736::t_3bfa563c4e2957 1-61
+mobile/src/api.ts
+  s_373c128c1b0736::t_b82fe4855c3009 107-113
+  s_373c128c1b0736::t_853dacbb081c7b 118-134
+mobile/src/screens/Record.tsx
+  s_373c128c1b0736::t_7fab2def7f5a36 4,278-289
+  s_373c128c1b0736::t_b37575bc8ba5db 302-306
+  s_373c128c1b0736::t_dfc54616862def 1-3,5-277,290-301,307-328
+CLAUDE.md
+  s_373c128c1b0736::t_94795b0b14413b 71,73,75-77,990-1052,1483-1490
+mobile/src/screens/Activity.tsx
+  s_373c128c1b0736::t_3eb208a6e1ef51 1-150
+RaanuTradingBot.html
+  s_373c128c1b0736::t_b37575bc8ba5db 62-66,88,101,1422-1424
+mobile/src/ui.tsx
+  s_373c128c1b0736::t_9b1219d9105c55 6,8-10,61-62,65-66,69-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "46e3d2702d7db4e9957e54252583e58761d903e3",
+  "prompts": {},
+  "sessions": {
+    "s_373c128c1b0736": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d66281df-488f-4bb4-a8e1-9bcdae9f995b",
+        "model": "claude-opus-5"
+      },
+      "human_author": "prakashrajamaniac <prakashooty@googlemail.com>"
+    }
+  }
+}
