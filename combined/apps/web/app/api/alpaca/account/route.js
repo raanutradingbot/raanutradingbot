@@ -10,7 +10,7 @@ export async function GET() {
       alpaca('/v2/positions'),
       alpaca('/v2/orders?status=all&limit=100&direction=desc'),
       // Daily account P&L for execution date-group headers; optional.
-      alpaca('/v2/account/portfolio/history?period=3M&timeframe=1D').catch(() => null),
+      alpaca('/v2/account/portfolio/history?period=1Y&timeframe=1D').catch(() => null),
     ]);
     const dailyPnl = {};
     if (history?.timestamp && history?.profit_loss) {
