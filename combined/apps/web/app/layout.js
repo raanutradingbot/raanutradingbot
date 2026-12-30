@@ -1,1 +1,4 @@
-import './globals.css';export const metadata={title:'Raanu Trading'};export default function L({children}){return <html lang="en"><body>{children}</body></html>}
+import './globals.css';
+export const metadata={title:'Raanu Trading',description:'Nasdaq-100 buy-zone and short-watch signals with paper trading simulation.',manifest:'/manifest.webmanifest',icons:{icon:[{url:'/icons/favicon-32.png',sizes:'32x32',type:'image/png'},{url:'/icons/icon-192.png',sizes:'192x192',type:'image/png'}],apple:[{url:'/icons/apple-touch-icon.png',sizes:'180x180',type:'image/png'}]},appleWebApp:{capable:true,title:'Raanu Trading',statusBarStyle:'black-translucent'}};
+export const viewport={themeColor:'#000000',width:'device-width',initialScale:1,viewportFit:'cover'};
+export default function L({children}){return <html lang="en"><body>{children}<script dangerouslySetInnerHTML={{__html:"if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(r=>r.update()).catch(()=>{});let reloaded=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!reloaded){reloaded=true;location.reload()}})}"}}/></body></html>}
