@@ -86,3 +86,34 @@ nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav bu
 .exit.small{width:auto;margin:0 0 0 auto;padding:7px 16px;font-size:13px;font-weight:800}
 .posempty{margin:8px 2px;font-size:13px}
 @media(max-width:560px){.compactgrid{grid-template-columns:repeat(4,1fr)}.posmeta{display:none}.posdetail{padding-left:12px}.miniswitch{gap:4px;padding:6px}.switch.mini{width:32px}.switch.mini.on .knob{left:14px}}
+
+/* Simple UI: big, plain, less clutter */
+main{max-width:640px;padding:16px 16px 110px}
+h2{font-size:22px;margin:30px 0 6px}
+.bigline{font-size:20px;font-weight:800;margin:2px 0 8px}
+.card.simple{border:1px solid #222;border-radius:18px;background:#0a0a0a;padding:16px;margin:12px 0}
+.card.simple.ready{border-color:#00C805}
+.simplegrid{grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.simplegrid span{font-size:13px}
+.simplegrid b{font-size:17px}
+.execute.grow{flex:1;padding:16px;font-size:17px}
+.details{border-top:1px solid #1c1c1c;margin-top:14px;padding-top:6px}
+.expandhead{display:flex;justify-content:space-between;width:100%;background:none;border:0;color:#fff;padding:2px 0;font-size:16px}
+.expandhead span{color:#888}
+details.card.simple summary{cursor:pointer;font-size:16px;padding:2px 0;list-style:none}
+details.card.simple summary::-webkit-details-marker{display:none}
+.badge.readybadge{animation:none}
+.pills .pill{padding:12px 20px;font-size:15px}
+nav button{font-size:15px;padding:10px 6px}
+
+/* Depot / watchlist rows */
+.watchrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid #1c1c1c;padding:12px 2px}
+.watchrow.ready{border-left:3px solid #00C805;padding-left:10px}
+.watchline{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;color:#fff;text-align:left;padding:2px 0;min-width:0}
+.watchmain{flex:1;min-width:70px}.watchmain b{font-size:18px;display:block}.watchmain small{font-size:11px;font-weight:800}
+.watchmid{text-align:right}.watchmid b{display:block;font-size:16px}.watchmid small{color:#888;font-size:11px}
+.watchtarget{text-align:right;min-width:64px}.watchtarget small{color:#888;font-size:11px;display:block}.watchtarget b{font-size:16px}
+.execute.smallbtn{padding:10px 18px;font-size:14px}
+.watchrow .details{flex-basis:100%}
+.posvalue{font-weight:700;font-size:14px;white-space:nowrap}
+@media(max-width:560px){.posmeta{display:block}.watchmid small{display:none}}
