@@ -35,3 +35,14 @@ nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav bu
 .sheetwrap{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:#111;border-top:1px solid #333;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:720px;max-height:92vh;overflow-y:auto}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#00C805;color:#000;font-weight:800;border-radius:99px;padding:12px 20px;z-index:60;max-width:92vw;text-align:center}
+.dategroup{border:1px solid #222;border-radius:16px;margin:10px 0;background:#0a0a0a;overflow:hidden}
+.datehead{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#fff;padding:16px;text-align:left;font-size:15px}
+.datehead:active{background:#141414}
+.chev{color:#00C805;font-size:16px;flex:none;width:16px}
+.datelabel{font-weight:800;flex:1;min-width:0}
+.countpill{background:#1c1c1c;color:#aaa;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap;flex:none}
+.daypnl{font-weight:900;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none;min-width:64px;text-align:right}
+.datebody{padding:0 16px 8px;border-top:1px solid #1c1c1c}
+.datebody .listrow:first-child{border-top:0}
+.datebody .poscard{background:#000}
+@media(max-width:420px){.datehead{gap:7px;padding:14px 12px}.datelabel{font-size:14px}.countpill{padding:3px 8px}.daypnl{font-size:15px;min-width:56px}}
