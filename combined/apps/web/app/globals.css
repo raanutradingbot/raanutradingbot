@@ -46,3 +46,7 @@ nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav bu
 .datebody .listrow:first-child{border-top:0}
 .datebody .poscard{background:#000}
 @media(max-width:420px){.datehead{gap:7px;padding:14px 12px}.datelabel{font-size:14px}.countpill{padding:3px 8px}.daypnl{font-size:15px;min-width:56px}}
+
+.sectionhead{border:1px solid #222;border-radius:18px;background:#0a0a0a;margin:18px 0 4px}.sectionhead .datelabel{font-size:20px;font-weight:700}.posline{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#fff;padding:4px 0;text-align:left}.posline .price{margin-left:auto}.poscard .posline .tick{font-size:20px}
+
+.monthgroup{border:1px solid #222;border-radius:18px;margin:12px 0;background:#0a0a0a;overflow:hidden}.monthhead{background:#111}.monthhead .datelabel{font-size:18px;font-weight:700}.monthbody{padding:0 8px 8px}.monthbody .dategroup{margin:8px 0}

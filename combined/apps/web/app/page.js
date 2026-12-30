@@ -52,12 +52,71 @@ function DateGroup({group,noun,pnlLabel='Day P&L',children}){
   </button>
   {open&&<div className="datebody">{children}</div>}
  </div>}
+const fmtMonth=key=>key==='unknown'?'No date':new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Berlin',month:'long',year:'numeric'}).format(new Date(key+'-15T12:00:00Z'));
+function MonthGroup({month,noun,children}){
+ const[open,setOpen]=useState(false); // month collapsed by default
+ const pnl=month.hasPnl?month.pnl:null;
+ return <div className="monthgroup">
+  <button type="button" className="datehead monthhead" aria-expanded={open} onClick={()=>setOpen(!open)}>
+   <span className="chev">{open?'▾':'▸'}</span>
+   <span className="datelabel">{fmtMonth(month.key)}</span>
+   <span className="countpill">{month.count} {noun}{month.count===1?'':'s'}</span>
+   <span className={'daypnl '+(pnl==null?'muted':pnl>=0?'up':'down')}>{pnl==null?'—':money(pnl)}</span>
+  </button>
+  {open&&<div className="monthbody">{children}</div>}
+ </div>}
+function GroupedByMonthDate({groups,noun,pnlLabel,prefix,renderItems}){
+ const map=new Map();
+ for(const g of groups){const mk=g.key==='unknown'?'unknown':g.key.slice(0,7);
+  if(!map.has(mk))map.set(mk,{key:mk,groups:[],count:0,pnl:0,hasPnl:false});
+  const m=map.get(mk);m.groups.push(g);m.count+=g.items.length;
+  if(g.hasPnl){m.pnl+=g.pnl;m.hasPnl=true}}
+ const months=[...map.values()].sort((a,b)=>b.key.localeCompare(a.key));
+ return <>{months.map(m=><MonthGroup key={prefix+'-m-'+m.key} month={m} noun={noun}>
+  {m.groups.map(g=><DateGroup key={prefix+'-'+g.key} noun={noun} pnlLabel={pnlLabel} group={g}>{renderItems(g)}</DateGroup>)}
+ </MonthGroup>)}</>}
 function Card({s,onExecute,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">{px(s.p)}</span></div>
 <div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
 <div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
 {s.targetReason&&<p className="why">🎯 Auto target: {s.targetReason}</p>}
 <p className="why">Invalidation: {s.invalidation||'daily close beyond EMA50 / stop'}{s.direction==='SHORT'?' · SHORT paper only — backtest loses':''}</p>
 <div className="row"><button className={s.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>onExecute(s)}>▶ Execute {s.direction||'LONG'}</button><button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button></div></div>}
+function AlpacaPositions({positions,meta2,quotes,dayPnl,onToggleProtection,onExit,onTrailing}){
+ const[open,setOpen]=useState(false); // section collapsed always by default
+ const[openPos,setOpenPos]=useState(null); // each position collapsed to one line
+ const total=positions.reduce((a,x)=>a+(x.unrealizedPnl||0),0);
+ return <><button type="button" className="datehead sectionhead" aria-expanded={open} onClick={()=>setOpen(!open)}>
+  <span className="chev">{open?'▾':'▸'}</span><span className="datelabel">Alpaca positions</span>
+  <span className="countpill">{positions.length}</span>
+  <span className={'daypnl '+(total>=0?'up':'down')}>{money(total)}</span></button>
+ {open&&(positions.length?positions.map(pos=>{const m=meta2[pos.symbol]||{};const liveP=quotes[pos.symbol]?.price;const expanded=openPos===pos.symbol;
+  return <div className="poscard" key={pos.symbol}>
+  <button type="button" className="posline" aria-expanded={expanded} onClick={()=>setOpenPos(expanded?null:pos.symbol)}>
+   <span className="chev">{expanded?'▾':'▸'}</span><b className="tick">{pos.symbol}</b>
+   <span className={'badge '+(pos.side==='short'?'r':'g')}>{pos.side==='short'?'SHORT':'LONG'}</span>
+   <span className={'price '+(pos.unrealizedPnl>=0?'up':'down')}>{money(pos.unrealizedPnl)} ({pos.unrealizedPct>=0?'+':''}{Number(pos.unrealizedPct).toFixed(1)}%)</span></button>
+  {expanded&&<><p className="why">{Math.abs(pos.qty)} shares @ {px(pos.avgEntry)} · now {px(liveP??pos.current)}{liveP?' (live)':''} · value ${Math.round(Math.abs(pos.marketValue)).toLocaleString()}</p>
+  <div className="grid"><span>Stop loss<b>{m.stop?px(m.stop):'—'}</b></span><span>Target 1<b>{m.target1?px(m.target1):'—'}</b></span><span>Target 2<b>{m.target?px(m.target):'—'}</b></span><span>Day P&L<b>{money(dayPnl)}</b></span></div>
+  <Switch label="Stop loss" sub={m.stop?`Alpaca stop at ${px(m.stop)}`:'No stop set for this position'} on={!!m.stopLossOn} onChange={v=>onToggleProtection(pos,'stop',v)}/>
+  <Switch label="Target exit" sub={m.target?`Alpaca limit at ${px(m.target)}`:'No target set for this position'} on={!!m.targetOn} onChange={v=>onToggleProtection(pos,'target',v)}/>
+  <Switch label="Trailing stop" sub="ON by default — follows price to book profit (while app open)" on={m.trailingOn!==false} onChange={v=>onTrailing(pos,m,v)}/>
+  <button className="exit" onClick={()=>onExit(pos)}>■ Exit trade {money(pos.unrealizedPnl)}</button></>}
+  </div>})
+ :<p className="muted">No Alpaca positions yet. Tap ▶ Execute on any signal — it goes to Alpaca paper.</p>)}
+ </>}
+function EquityBreakdown({alp,alpUnrealized}){
+ const s=alp?.summary;if(!s)return null;
+ const cell=(label,val,sub)=><span>{label}<b className={val==null?'':val>=0?'up':'down'}>{val==null?'—':(label.startsWith('Original')||label.startsWith('Cash')?'$'+Math.round(val).toLocaleString():money(val))}</b>{sub&&<small>{sub}</small>}</span>;
+ return <div className="card"><b>Where the money is</b>
+  <div className="grid">
+   {cell('Original value',s.original,'Alpaca paper start')}
+   {cell('Booked profit',s.bookedPnl,'realised, already in cash')}
+   {cell('Open P&L',s.openPnl??alpUnrealized,'still in positions')}
+   {cell('Total P&L',s.totalPnl,'booked + open')}
+  </div>
+  <p className="why">Equity ${Math.round(s.equity).toLocaleString()} = Original ${Math.round(s.original).toLocaleString()} {money(s.bookedPnl)} booked {money(s.openPnl??alpUnrealized)} open. Cash ${Math.round(s.cash).toLocaleString()} + positions ${Math.round(s.positionsValue).toLocaleString()}.</p>
+  {s.bookedToday!=null&&<p className="why">Booked today: <b className={s.bookedToday>=0?'up':'down'}>{money(s.bookedToday)}</b>{s.sellsToday?` from ${s.sellsToday} sell${s.sellsToday===1?'':'s'} (${'$'+Math.round(s.proceedsToday||0).toLocaleString()} proceeds into cash)`:''}. Selling moves profit from Open to Booked — it is already counted in equity, not added on top.</p>}
+ </div>}
 export default function Page(){
  const[tab,setTab]=useState('Today');const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
  const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('loading live scan…');
@@ -233,8 +292,9 @@ export default function Page(){
  {toast&&<div className="toast">{toast}</div>}
  {tab==='Today'&&<section><p className="label">{alpacaOn?'Alpaca paper equity':'Paper equity (simulated)'}</p><h1>${Math.round(equity).toLocaleString()}</h1>
  {alpacaOn
-  ?<p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alpUnrealized)} open P&amp;L · {alpPositions.length} Alpaca positions · cash ${Math.round(alp.account.cash).toLocaleString()} · paper, no real money</p>
+  ?<p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alp.summary?.bookedPnl??0)} booked profit · {money(alpUnrealized)} open P&amp;L · {alpPositions.length} Alpaca positions · cash ${Math.round(alp.account.cash).toLocaleString()} · paper, no real money</p>
   :<p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open · {money(realized)} closed · {paper.length} open · simulated{alp?.reason?` (${alp.reason})`:''}</p>}
+ {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
  <p className="muted">{inZone.length} in buy zone · {approaching.length} approaching · {shorts.length} short watch</p>
  <h2>Buy zone now</h2>{inZone.length?inZone.slice(0,8).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">None in zone on latest close. Patience is a position.</p>}
  <h2>Approaching</h2>{approaching.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}
@@ -251,29 +311,16 @@ export default function Page(){
  <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>▶ Execute {found.direction||'LONG'}</button></div></section>}
  {tab==='Paper'&&<section><h1 className="small">Paper trading</h1><p className="label">{alpacaOn?'Alpaca paper equity':'Simulated equity'}</p><h1>${Math.round(equity).toLocaleString()}</h1>
  {alpacaOn
-  ?<><p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alpUnrealized)} open P&amp;L · cash ${Math.round(alp.account.cash).toLocaleString()} · buying power ${Math.round(alp.account.buyingPower).toLocaleString()}</p>
+  ?<><p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alp.summary?.bookedPnl??0)} booked profit · {money(alpUnrealized)} open P&amp;L · cash ${Math.round(alp.account.cash).toLocaleString()} · buying power ${Math.round(alp.account.buyingPower).toLocaleString()}</p>
+  <EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>
   <p className="muted">Connected to Alpaca PAPER — real paper orders, live IEX prices, no real money. Refreshes every 15s.</p></>
   :<><p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open P&amp;L · {money(realized)} closed P&amp;L</p>
   <p className="muted">Simulated in this browser{alp?.reason?` — Alpaca not connected: ${alp.reason}`:''}. No real money.</p></>}
- {alpacaOn&&<><h2>Alpaca positions ({alpPositions.length})</h2>
- {alpPositions.length?alpPositions.map(p=>{const m=meta2[p.symbol]||{};const liveP=quotes[p.symbol]?.price;
-   return <div className="poscard" key={p.symbol}>
-   <div className="row"><b className="tick">{p.symbol}</b><span className={'badge '+(p.side==='short'?'r':'g')}>{p.side==='short'?'SHORT':'LONG'}</span>
-   <span className={'price '+(p.unrealizedPnl>=0?'up':'down')}>{money(p.unrealizedPnl)} ({p.unrealizedPct>=0?'+':''}{Number(p.unrealizedPct).toFixed(1)}%)</span></div>
-   <p className="why">{Math.abs(p.qty)} shares @ {px(p.avgEntry)} · now {px(liveP??p.current)}{liveP?' (live)':''} · value ${Math.round(Math.abs(p.marketValue)).toLocaleString()}</p>
-   <div className="grid"><span>Stop loss<b>{m.stop?px(m.stop):'—'}</b></span><span>Target 1<b>{m.target1?px(m.target1):'—'}</b></span><span>Target 2<b>{m.target?px(m.target):'—'}</b></span><span>Day P&amp;L<b>{money(alp.account.dayPnl)}</b></span></div>
-   <Switch label="Stop loss" sub={m.stop?`Alpaca stop at ${px(m.stop)}`:'No stop set for this position'} on={!!m.stopLossOn} onChange={v=>toggleProtection(p,'stop',v)}/>
-   <Switch label="Target exit" sub={m.target?`Alpaca limit at ${px(m.target)}`:'No target set for this position'} on={!!m.targetOn} onChange={v=>toggleProtection(p,'target',v)}/>
-   <Switch label="Trailing stop" sub="ON by default — follows price to book profit (while app open)" on={m.trailingOn!==false} onChange={v=>saveMeta({...meta2,[p.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/>
-   <button className="exit" onClick={()=>exitAlpaca(p)}>■ Exit trade {money(p.unrealizedPnl)}</button></div>})
-  :<p className="muted">No Alpaca positions yet. Tap ▶ Execute on any signal — it goes to Alpaca paper.</p>}
- {(alp.orders||[]).length>0&&<><h2>Executions by date</h2><p className="muted">Tap a date to expand. Header P&amp;L = Alpaca account day P&amp;L for that date.</p>
- {groupByDate(alp.orders,o=>o.filledAt||o.submittedAt||o.createdAt,()=>null).map(g=>{
-   const dayPnl=alp.dailyPnl?.[g.key];
-   return <DateGroup key={'ord-'+g.key} noun="order" pnlLabel="Alpaca account day P&L"
-     group={{...g,pnl:dayPnl??0,hasPnl:dayPnl!=null}}>
+ {alpacaOn&&<><AlpacaPositions positions={alpPositions} meta2={meta2} quotes={quotes} dayPnl={alp.account.dayPnl} onToggleProtection={toggleProtection} onExit={exitAlpaca} onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/>
+ {(alp.orders||[]).length>0&&<><h2>Executions by month</h2><p className="muted">Tap a month, then a date to expand. Header P&amp;L = Alpaca account day P&amp;L for that date.</p>
+ {<GroupedByMonthDate groups={groupByDate(alp.orders,o=>o.filledAt||o.submittedAt||o.createdAt,()=>null).map(g=>({...g,pnl:alp.dailyPnl?.[g.key]??0,hasPnl:alp.dailyPnl?.[g.key]!=null}))} noun="order" pnlLabel="Alpaca account day P&L" prefix="ord" renderItems={g=><>
     {g.items.map(o=><div className="listrow" key={o.id}><b>{o.symbol}</b><span>{o.side} {o.qty} {o.type}{o.filledAvg?` @ ${px(o.filledAvg)}`:''}{o.filledAt||o.submittedAt?` · ${fmtTime(o.filledAt||o.submittedAt)}`:''}</span><span className="muted">{o.status}</span></div>)}
-   </DateGroup>})}</>}
+   </>}/>}</>}
  </>}
  <div className="card"><b>Global switches</b><p className="why">These apply to every open trade. Per-trade switches are on each position below.</p>
   <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
@@ -283,8 +330,8 @@ export default function Page(){
   {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
  </div>
  <h2>Simulated trades in this browser ({paper.length})</h2>
- {paper.length?<><p className="muted">Grouped by opened date — tap to expand. Header P&amp;L = open P&amp;L of that date's trades.</p>
- {groupByDate(paper,pos=>pos.date,pos=>pnlOf(pos)).map(g=><DateGroup key={'sim-'+g.key} noun="trade" pnlLabel="Open P&L for trades opened this date" group={g}>
+ {paper.length?<><p className="muted">Grouped by month, then opened date — tap to expand. Header P&amp;L = open P&amp;L of that date's trades.</p>
+ {<GroupedByMonthDate groups={groupByDate(paper,pos=>pos.date,pos=>pnlOf(pos))} noun="trade" pnlLabel="Open P&L for trades opened this date" prefix="sim" renderItems={g=><>
  {g.items.map(pos=>{const p=priceOf(pos.t);const pnl=pnlOf(pos);
    const pct=p?((pos.direction==='SHORT'?pos.entry-p:p-pos.entry)/pos.entry*100):0;
    return <div className="poscard" key={pos.id}>
@@ -296,12 +343,12 @@ export default function Page(){
    <Switch label="Target exit" on={!!pos.targetOn} onChange={v=>patchPos(pos,{targetOn:v})}/>
    <Switch label="Trailing stop" sub="Locks in profit as price moves your way" on={!!pos.trailingOn} onChange={v=>patchPos(pos,{trailingOn:v,stopLossOn:v?true:pos.stopLossOn})}/>
    <button className="exit" onClick={()=>exitTrade(pos)}>■ Exit trade {money(pnl)}</button></div>})}
- </DateGroup>)}</>
+ </>}/>}</>
   :<p className="muted">No open trades. Tap ▶ Execute on any signal to start.</p>}
- {closed.length>0&&<><h2>Closed trades by date</h2><p className="muted">Tap a date to expand. Header P&amp;L = realised P&amp;L closed that date.</p>
- {groupByDate(closed,c=>c.exitDate||c.date,c=>c.pnl).map(g=><DateGroup key={'closed-'+g.key} noun="trade" pnlLabel="Realised P&L closed this date" group={g}>
+ {closed.length>0&&<><h2>Closed trades by month</h2><p className="muted">Tap a month, then a date to expand. Header P&amp;L = realised P&amp;L closed that date.</p>
+ {<GroupedByMonthDate groups={groupByDate(closed,c=>c.exitDate||c.date,c=>c.pnl)} noun="trade" pnlLabel="Realised P&L closed this date" prefix="closed" renderItems={g=><>
   {g.items.map((c,i)=><div className="listrow" key={g.key+'-'+i}><b>{c.t}</b><span>{c.direction} {c.qty} @ {px(c.entry)} → {px(c.exitPrice)} · {c.exitReason}</span><span className={c.pnl>=0?'up':'down'}>{money(c.pnl)}</span></div>)}
- </DateGroup>)}</>}
+ </>}/>}</>}
  <div className="card"><b>Risk limits</b><p className="why">Default risk $500/trade (0.5% of $100k), choose $250/$500/$1,000 on the confirm sheet · max 8 positions advised · 1.5% max daily loss halt advised · kill switch above. Alpaca paper orders execute for real on paper when connected; browser-simulated trades stay separate below.</p></div></section>}
  {tab==='Proof'&&<section><h1 className="small">Proof — honest numbers</h1>
  <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades, 38.4% win, 3y walk-forward. Caveats: no costs/slippage, survivorship. Paper-trade before trusting.</p></div>
