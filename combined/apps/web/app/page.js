@@ -24,13 +24,14 @@ function KillPill({halted,onToggle}){
 function Card({s,onExecute,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">{px(s.p)}</span></div>
 <div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
 <div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
+{s.targetReason&&<p className="why">🎯 Auto target: {s.targetReason}</p>}
 <p className="why">Invalidation: {s.invalidation||'daily close beyond EMA50 / stop'}{s.direction==='SHORT'?' · SHORT paper only — backtest loses':''}</p>
 <div className="row"><button className={s.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>onExecute(s)}>▶ Execute {s.direction||'LONG'}</button><button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button></div></div>}
 export default function Page(){
  const[tab,setTab]=useState('Today');const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
  const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('loading live scan…');
  const[paper,setPaper]=useState([]);const[closed,setClosed]=useState([]);
- const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:false,halted:false,risk:500});
+ const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:true,halted:false,risk:500});
  const[sel,setSel]=useState(null);const[q,setQ]=useState('');
  const[confirm,setConfirm]=useState(null); // {s, stopLoss,target,trailing,risk}
  const[toast,setToast]=useState('');
@@ -52,10 +53,21 @@ export default function Page(){
    }
  }).catch(()=>setAlp({connected:false,reason:'Alpaca check failed'}));
  useEffect(()=>{loadSignals();loadAlpaca();const id=setInterval(loadSignals,60000);const id2=setInterval(loadAlpaca,15000);
-  try{setPaper(JSON.parse(localStorage.getItem('raanu-paper')||'[]'));
+  try{let pp=JSON.parse(localStorage.getItem('raanu-paper')||'[]');
       setClosed(JSON.parse(localStorage.getItem('raanu-closed')||'[]'));
-      setMeta2(JSON.parse(localStorage.getItem('raanu-alpaca-meta')||'{}'));
-      const st=JSON.parse(localStorage.getItem('raanu-settings')||'null');if(st)setSettings(s=>({...s,...st}));}catch{}
+      let mm=JSON.parse(localStorage.getItem('raanu-alpaca-meta')||'{}');
+      const st=JSON.parse(localStorage.getItem('raanu-settings')||'null');
+      if(!localStorage.getItem('raanu-defaults-v2')){
+        // Prakash rule: stop loss + trailing ON by default for every trade, existing included.
+        pp=pp.map(x=>({...x,stopLossOn:true,trailingOn:true,targetOn:true}));
+        mm=Object.fromEntries(Object.entries(mm).map(([k,v])=>[k,{...v,stopLossOn:true,trailingOn:true,targetOn:true}]));
+        localStorage.setItem('raanu-paper',JSON.stringify(pp));
+        localStorage.setItem('raanu-alpaca-meta',JSON.stringify(mm));
+        localStorage.setItem('raanu-defaults-v2','1');
+        if(st){st.stopLoss=true;st.trailing=true;st.target=true;localStorage.setItem('raanu-settings',JSON.stringify(st));}
+      }
+      setPaper(pp);setMeta2(mm);
+      if(st)setSettings(s=>({...s,...st}));}catch{}
   loaded.current=true;return()=>{clearInterval(id);clearInterval(id2)}},[]);
  const saveMeta=m=>{setMeta2(m);try{localStorage.setItem('raanu-alpaca-meta',JSON.stringify(m))}catch{}};
  const save=(p,c=closed)=>{setPaper(p);setClosed(c);try{localStorage.setItem('raanu-paper',JSON.stringify(p));localStorage.setItem('raanu-closed',JSON.stringify(c))}catch{}};
@@ -76,7 +88,7 @@ export default function Page(){
    const p=priceOf(pos.t);if(p==null){still.push(pos);continue}
    const long=pos.direction!=='SHORT';
    let stop=pos.stop;
-   if(pos.trailing&&settings.trailing!==false&&pos.trailingOn){
+   if(settings.trailing!==false&&pos.trailingOn){
      const dist=pos.riskPerShare||Math.abs(pos.entry-pos.stop);
      const trailed=long?Math.max(stop,p-dist):Math.min(stop,p+dist);
      if(trailed!==stop){stop=Math.round(trailed*100)/100;changed=true}
@@ -101,7 +113,42 @@ export default function Page(){
    f();const id=setInterval(f,15000);return()=>clearInterval(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[alpacaOn,paper.length,alpPositions.length]);
- const openConfirm=s=>{if(halted)return;setConfirm({s,stopLoss:settings.stopLoss,target:settings.target,trailing:settings.trailing,risk:settings.risk})};
+ // Alpaca trailing-stop monitor: default ON for every position (existing included).
+ // Tracks high-water (long) / low-water (short); exits via Alpaca when price retraces
+ // trailDist from the extreme, locking in profit. Runs while app is open (15s quotes);
+ // the Alpaca bracket stop leg remains the hard floor for new trades.
+ const trailBusy=useRef({});
+ useEffect(()=>{if(!alpacaOn||!alpPositions.length)return;
+  let mm={...meta2};let changed=false;
+  for(const p of alpPositions){
+   const price=quotes[p.symbol]?.price??p.current;if(!price)continue;
+   const long=p.side!=='short';
+   let m=mm[p.symbol];
+   if(!m){ // existing position, no meta: migrate ON, 4% trail/stop, 8% target
+     m={stop:Math.round(p.avgEntry*(long?0.96:1.04)*100)/100,target:Math.round(p.avgEntry*(long?1.08:0.92)*100)/100,
+        stopLossOn:true,targetOn:true,trailingOn:true,direction:long?'LONG':'SHORT',
+        entry:p.avgEntry,highWater:price,trailDist:Math.abs(p.avgEntry*0.04)};
+     mm[p.symbol]=m;changed=true;
+   }
+   if(m.trailingOn===undefined){m={...m,trailingOn:true,stopLossOn:true};mm[p.symbol]=m;changed=true}
+   if(!m.trailingOn||!settings.trailing)continue;
+   const dist=m.trailDist||Math.abs((m.entry||p.avgEntry)*0.04);
+   const hw=m.highWater??price;
+   const newHw=long?Math.max(hw,price):Math.min(hw,price);
+   if(newHw!==hw){mm[p.symbol]={...m,highWater:newHw};changed=true}
+   const trailStop=long?newHw-dist:newHw+dist;
+   const hit=long?price<=trailStop&&newHw>(m.entry||p.avgEntry):price>=trailStop&&newHw<(m.entry||p.avgEntry);
+   if(hit&&!trailBusy.current[p.symbol]){
+     trailBusy.current[p.symbol]=true;
+     say(`Trailing stop hit ${p.symbol} @ ${px(price)} — booking profit, exiting on Alpaca`);
+     fetch('/api/alpaca/exit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:p.symbol})})
+       .then(()=>setTimeout(loadAlpaca,1500)).catch(()=>{});
+   }
+  }
+  if(changed)saveMeta(mm);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[quotes,alpacaOn,alpPositions.length,settings.trailing]);
+ const openConfirm=s=>{if(halted)return;setConfirm({s,stopLoss:true,target:true,trailing:true,risk:settings.risk})};
  const execute=async()=>{const{s,stopLoss,target,trailing,risk}=confirm;
    const riskPerShare=s.riskPerShare||Math.abs(s.p-s.stop)||s.p*0.04;
    const qty=Math.max(1,Math.floor(risk/riskPerShare));
@@ -112,7 +159,7 @@ export default function Page(){
          body:JSON.stringify({symbol:s.t,qty,direction:s.direction||'LONG',stop:s.stop,target:s.target2??s.target,stopLossOn:stopLoss,targetOn:target})});
        const d=await r.json();
        if(!d.ok){say(`Alpaca rejected: ${d.error}`);return}
-       saveMeta({...meta2,[s.t]:{stop:s.stop,target:s.target2??s.target,target1:s.target1,stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,direction:s.direction||'LONG'}});
+       saveMeta({...meta2,[s.t]:{stop:s.stop,initialStop:s.stop,target:s.target2??s.target,target1:s.target1,stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,direction:s.direction||'LONG',entry:s.p,highWater:s.p,trailDist:riskPerShare}});
        setConfirm(null);setTab('Paper');say(`Alpaca paper order ${d.order.status}: ${s.direction||'LONG'} ${s.t} × ${qty}${stopLoss?' · stop '+px(s.stop):''}${target?' · target '+px(s.target2??s.target):''}`);
        setTimeout(loadAlpaca,1500);return;
      }catch(e){say('Alpaca order failed — not executed');return}
@@ -186,6 +233,7 @@ export default function Page(){
    <div className="grid"><span>Stop loss<b>{m.stop?px(m.stop):'—'}</b></span><span>Target 1<b>{m.target1?px(m.target1):'—'}</b></span><span>Target 2<b>{m.target?px(m.target):'—'}</b></span><span>Day P&amp;L<b>{money(alp.account.dayPnl)}</b></span></div>
    <Switch label="Stop loss" sub={m.stop?`Alpaca stop at ${px(m.stop)}`:'No stop set for this position'} on={!!m.stopLossOn} onChange={v=>toggleProtection(p,'stop',v)}/>
    <Switch label="Target exit" sub={m.target?`Alpaca limit at ${px(m.target)}`:'No target set for this position'} on={!!m.targetOn} onChange={v=>toggleProtection(p,'target',v)}/>
+   <Switch label="Trailing stop" sub="ON by default — follows price to book profit (while app open)" on={m.trailingOn!==false} onChange={v=>saveMeta({...meta2,[p.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/>
    <button className="exit" onClick={()=>exitAlpaca(p)}>■ Exit trade {money(p.unrealizedPnl)}</button></div>})
   :<p className="muted">No Alpaca positions yet. Tap ▶ Execute on any signal — it goes to Alpaca paper.</p>}
  {(alp.orders||[]).length>0&&<><h2>Recent Alpaca orders</h2>{alp.orders.slice(0,10).map(o=><div className="listrow" key={o.id}><b>{o.symbol}</b><span>{o.side} {o.qty} {o.type}{o.filledAvg?` @ ${px(o.filledAvg)}`:''}</span><span className="muted">{o.status}</span></div>)}</>}
@@ -193,7 +241,7 @@ export default function Page(){
  <div className="card"><b>Global switches</b><p className="why">These apply to every open trade. Per-trade switches are on each position below.</p>
   <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
   <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
-  <Switch label="Trailing stop (new trades)" sub="Stop follows price up (long) / down (short)" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
+  <Switch label="Trailing stop (new trades)" sub="ON by default for every trade — stop follows price to book profit" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
   <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
   {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
  </div>
@@ -226,14 +274,15 @@ export default function Page(){
    <span>Target 2<b>{px(confirm.s.target2??confirm.s.target)}</b></span>
    <span>Shares<b>{cq}</b></span>
    <span>Risk if stop hits<b className="down">−${Math.round(cq*(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop))).toLocaleString()}</b></span>
-   <span>Profit at Target 2<b className="up">+${Math.round(cq*2*(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop))).toLocaleString()}</b></span>
+   <span>Profit at Target 2<b className="up">+${Math.round(cq*Math.abs((confirm.s.target2??confirm.s.target)-confirm.s.p)).toLocaleString()}</b></span>
    <span>Trade value<b>${Math.round(cq*confirm.s.p).toLocaleString()}</b></span>
   </div>
+  {confirm.s.targetReason&&<p className="why">🎯 Auto-set from history: {confirm.s.targetReason}. No manual target needed.</p>}
   <p className="label">Risk per trade</p>
   <div className="pills">{[250,500,1000].map(r=><button key={r} className={confirm.risk===r?'pill on':'pill'} onClick={()=>setConfirm({...confirm,risk:r})}>${r}</button>)}</div>
-  <Switch label="Stop loss" sub={`Auto-exit at ${px(confirm.s.stop)}`} on={confirm.stopLoss} onChange={v=>setConfirm({...confirm,stopLoss:v})}/>
+  <Switch label="Stop loss" sub={`ON by default — auto-exit at ${px(confirm.s.stop)}`} on={confirm.stopLoss} onChange={v=>setConfirm({...confirm,stopLoss:v})}/>
   <Switch label="Target exit" sub={`Auto-exit at Target 2 ${px(confirm.s.target2??confirm.s.target)}`} on={confirm.target} onChange={v=>setConfirm({...confirm,target:v})}/>
-  <Switch label="Trailing stop" sub="Stop follows price to lock in profit" on={confirm.trailing} onChange={v=>setConfirm({...confirm,trailing:v,stopLoss:v?true:confirm.stopLoss})}/>
+  <Switch label="Trailing stop" sub="ON by default — stop follows price to book profit" on={confirm.trailing} onChange={v=>setConfirm({...confirm,trailing:v,stopLoss:v?true:confirm.stopLoss})}/>
   <button className={confirm.s.direction==='SHORT'?'execute short big':'execute big'} onClick={execute}>▶ Execute {confirm.s.direction} {confirm.s.t} × {cq}</button>
   <button className="ghost big" onClick={()=>setConfirm(null)}>Cancel</button>
  </div></div>}

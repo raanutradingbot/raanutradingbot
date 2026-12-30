@@ -25,10 +25,41 @@ export function analyse(ticker,ts,o,h,l,c,v){
   } else if(downtrend&&dist>=-4.5&&dist<=1.5&&R>=40&&R<=65) zone='SHORT WATCH';
   const direction=(downtrend||(!uptrend&&price<e200))?'SHORT':'LONG';
   const lo=e20*0.99,hi=e20*1.015,mid=(lo+hi)/2;
-  const stop=direction==='LONG'?mid-1.5*A:mid+1.5*A;
+  // ---- Auto targets from historical pattern (no manual input) ----
+  // Pivot swing highs/lows (5-bar fractals, last 150 bars), 60-bar range,
+  // ATR projection, Fibonacci extension of the last impulse.
+  const pivH=[],pivL=[];
+  for(let j=Math.max(2,i-150);j<i-1;j++){
+    if(h[j]>=h[j-1]&&h[j]>=h[j-2]&&h[j]>=h[j+1]&&h[j]>=h[j+2])pivH.push(h[j]);
+    if(l[j]<=l[j-1]&&l[j]<=l[j-2]&&l[j]<=l[j+1]&&l[j]<=l[j+2])pivL.push(l[j]);
+  }
+  const hi60=Math.max(...h.slice(-60)),lo60=Math.min(...l.slice(-60));
+  const hi20=Math.max(...h.slice(-20)),lo20=Math.min(...l.slice(-20));
+  const long=direction==='LONG';
+  // Stop: structure-aware — beyond recent swing, bounded 1–2 ATR from entry.
+  let stop=long?Math.min(mid-1.0*A,Math.max(mid-2.0*A,lo20-0.25*A))
+               :Math.max(mid+1.0*A,Math.min(mid+2.0*A,hi20+0.25*A));
   const risk=Math.abs(mid-stop);
-  const target1=direction==='LONG'?mid+risk:mid-risk;
-  const target2=direction==='LONG'?mid+2*risk:mid-2*risk;
+  const resistances=[...new Set(pivH.filter(x=>x>mid+risk*0.6))].sort((a,b)=>a-b);
+  const supports=[...new Set(pivL.filter(x=>x<mid-risk*0.6))].sort((a,b)=>b-a);
+  const range=hi60-lo60;
+  const fib127=long?lo60+range*1.272:hi60-range*1.272;
+  const fib161=long?lo60+range*1.618:hi60-range*1.618;
+  let target1,target2,targetReason;
+  if(long){
+    const atrT1=mid+1.5*A,atrT2=mid+3*A;
+    target1=resistances[0]&&resistances[0]<atrT1*1.03?resistances[0]:atrT1;
+    const cands=[resistances[1],fib127,atrT2].filter(x=>x&&x>target1+risk*0.4&&x<mid+risk*4);
+    target2=cands.length?Math.max(...cands):Math.max(atrT2,target1+risk);
+    targetReason=`T1 ${resistances[0]&&target1===resistances[0]?'prior swing resistance':'1.5×ATR'} $${r2(target1)} · T2 ${target2===fib127?'Fib 1.272 extension':target2===resistances[1]?'next swing resistance':'3×ATR measured move'} $${r2(target2)} · 60d range $${r2(lo60)}–$${r2(hi60)}, ATR $${r2(A)}`;
+  }else{
+    const atrT1=mid-1.5*A,atrT2=mid-3*A;
+    target1=supports[0]&&supports[0]>atrT1*0.97?supports[0]:atrT1;
+    const cands=[supports[1],fib127,atrT2].filter(x=>x&&x<target1-risk*0.4&&x>mid-risk*4);
+    target2=cands.length?Math.min(...cands):Math.min(atrT2,target1-risk);
+    targetReason=`T1 ${supports[0]&&target1===supports[0]?'prior swing support':'1.5×ATR'} $${r2(target1)} · T2 ${target2===fib127?'Fib 1.272 extension':target2===supports[1]?'next swing support':'3×ATR measured move'} $${r2(target2)} · 60d range $${r2(lo60)}–$${r2(hi60)}, ATR $${r2(A)}`;
+  }
+  const rrNum=Math.abs(target2-mid)/risk;
   const invalidation=direction==='LONG'?`daily close below EMA50 ($${r2(e50)}) or stop $${r2(stop)}`:`daily close above EMA50 ($${r2(e50)}) or stop $${r2(stop)}`;
   const verdict=Math.max(-100,Math.min(100,Math.round((price>e50?25:-25)+(e50>e200?25:-25)+(e20>e50?20:-20)+(R-50)*0.6)));
   const why=zone==='IN ZONE'?'In buy zone — pullback to rising EMA20 in uptrend'
@@ -39,7 +70,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
   return {t:ticker,p:r2(price),zone,cls:zone==='IN ZONE'?'g':zone==='APPROACHING'?'a':zone==='SHORT WATCH'?'r':'x',
     direction,entry:`${r2(lo)}–${r2(hi)}`,entryMid:r2(mid),
     stop:r2(stop),target:r2(target2),target1:r2(target1),target2:r2(target2),
-    rr:'1 : 2',invalidation,
+    rr:`1 : ${r2(rrNum)}`,targetReason,atr:r2(A),swingHigh:r2(hi60),swingLow:r2(lo60),invalidation,
     riskPerShare:r2(risk),ema20:r2(e20),ema50:r2(e50),rsi:r2(R),dist:r2(dist),
     verdict:`${verdict>0?'+':''}${verdict} ${verdict>20?'Bullish':verdict<-20?'Bearish':'Neutral'}`,
     why,asOf:new Date(ts[i]*1000).toISOString().slice(0,10),
