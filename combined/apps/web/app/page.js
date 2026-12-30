@@ -5,7 +5,7 @@ const DEMO=[
  {t:'MSFT',p:512.30,zone:'APPROACHING',cls:'a',entry:'495–505',stop:478,target:545,verdict:'+48 Bullish',why:'Wait — 2.1% above zone',riskPerShare:22,direction:'LONG',target1:522,target2:545,rr:'1 : 2',invalidation:'daily close below EMA50'},
  {t:'TSLA',p:248.60,zone:'SHORT WATCH',cls:'r',entry:'246–251',stop:261,target:228,target1:238,target2:228,rr:'1 : 2',invalidation:'daily close above EMA50',direction:'SHORT',verdict:'-41 Bearish',why:'Short watch — backtest loses, paper only',riskPerShare:10},
 ];
-const TABS=['Today','Signals','Analyse','Paper','Proof'];
+const TABS=['Depot','Signals','Proof'];
 const money=x=>(x<0?'−$':'+$')+Math.abs(Math.round(x)).toLocaleString();
 const px=x=>'$'+Number(x).toFixed(2);
 function Switch({on,onChange,label,sub,danger}){
@@ -80,18 +80,30 @@ function GroupedByMonthDate({groups,noun,pnlLabel,prefix,renderItems}){
  return <>{months.map(m=><MonthGroup key={prefix+'-m-'+m.key} month={m} noun={noun}>
   {m.groups.map(g=><DateGroup key={prefix+'-'+g.key} noun={noun} pnlLabel={pnlLabel} group={g}>{renderItems(g)}</DateGroup>)}
  </MonthGroup>)}</>}
-function Card({s,onExecute,onAnalyse,halted}){return <div className={'card'+(s.executeReady?' ready':'')}><div className="row"><b className="tick">{s.t}</b>{s.executeReady?<span className={'badge readybadge '+(s.direction==='SHORT'?'short':'')}>⚡ EXECUTE READY · {s.confidence}</span>:<span className={'badge '+s.cls}>{s.zone}{s.confidence!=null?` · ${s.confidence}`:''}</span>}<span className="price">{px(s.p)}</span></div>
-<div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
-<div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
-{s.targetReason&&<p className="why">🎯 Auto target: {s.targetReason}</p>}
-<p className="why">Invalidation: {s.invalidation||'daily close beyond EMA50 / stop'}{s.direction==='SHORT'?' · SHORT paper only — backtest loses':''}</p>
-<div className="row"><button className={s.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>onExecute(s)}>▶ Execute {s.direction||'LONG'}</button><button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button></div></div>}
+function Card({s,onExecute,onAnalyse,halted}){
+ const[open,setOpen]=useState(false);const short=s.direction==='SHORT';
+ return <div className={'watchrow'+(s.executeReady?' ready':'')}>
+  <button type="button" className="watchline" aria-expanded={open} onClick={()=>setOpen(!open)}>
+   <span className="watchmain"><b>{s.t}</b><small className={short?'down':'up'}>{short?'SHORT':'LONG'}{s.executeReady?' · READY':''}</small></span>
+   <span className="watchmid"><b>{px(s.p)}</b><small>Entry {s.entry}</small></span>
+   <span className="watchtarget"><small>Target</small><b>{px(s.target2??s.target)}</b></span>
+  </button>
+  <button className={short?'execute short smallbtn':'execute smallbtn'} disabled={halted} onClick={()=>onExecute(s)}>Execute</button>
+  {open&&<div className="details">
+   <div className="grid simplegrid"><span>Entry<b>{s.entry}</b></span><span>Stop<b>{px(s.stop)}</b></span><span>Target<b>{px(s.target2??s.target)}</b></span></div>
+   <p className="why">{s.zone}{s.confidence!=null?` · confidence ${s.confidence}`:''} · {s.verdict}</p>
+   <p className="why">{s.why}</p>
+   {s.targetReason&&<p className="why">Target: {s.targetReason}</p>}
+   <p className="why">Exit if: {s.invalidation||'daily close beyond EMA50 / stop'}{short?' · Paper only':''}</p>
+   <button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button>
+  </div>}
+ </div>}
 function AlpacaPositions({positions,meta2,quotes,dayPnl,onToggleProtection,onExit,onTrailing}){
- const[open,setOpen]=useState(false); // section collapsed always by default
+ const[open,setOpen]=useState(true); // depot list visible
  const[openPos,setOpenPos]=useState(null); // each position collapsed to one line
  const total=positions.reduce((a,x)=>a+(x.unrealizedPnl||0),0);
  return <div className="poswrap"><button type="button" className="datehead sectionhead compacthead" aria-expanded={open} onClick={()=>setOpen(!open)}>
-  <span className="chev">{open?'▾':'▸'}</span><span className="datelabel">Alpaca positions</span>
+  <span className="chev">{open?'▾':'▸'}</span><span className="datelabel">Positions</span>
   <span className="countpill">{positions.length}</span>
   <span className={'daypnl '+(total>=0?'up':'down')}>{money(total)}</span></button>
  {open&&(positions.length?<div className="poslist">{positions.map(pos=>{const m=meta2[pos.symbol]||{};const liveP=quotes[pos.symbol]?.price;const expanded=openPos===pos.symbol;
@@ -99,7 +111,7 @@ function AlpacaPositions({positions,meta2,quotes,dayPnl,onToggleProtection,onExi
   <button type="button" className="posline" aria-expanded={expanded} onClick={()=>setOpenPos(expanded?null:pos.symbol)}>
    <span className="chev">{expanded?'▾':'▸'}</span><b className="postick">{pos.symbol}</b>
    <span className={'badge mini '+(pos.side==='short'?'r':'g')}>{pos.side==='short'?'SHORT':'LONG'}</span>
-   <span className="posmeta">{Math.abs(pos.qty)} @ {px(pos.avgEntry)} → {px(liveP??pos.current)}</span>
+   <span className="posmeta">{Math.abs(pos.qty)} shares</span><span className="posvalue">${Math.round(Math.abs(pos.marketValue)).toLocaleString()}</span>
    <span className={'pospnl '+(pos.unrealizedPnl>=0?'up':'down')}>{money(pos.unrealizedPnl)} <small>({pos.unrealizedPct>=0?'+':''}{Number(pos.unrealizedPct).toFixed(1)}%)</small></span></button>
   {expanded&&<div className="posdetail">
   <div className="grid compactgrid"><span>Stop<b>{m.stop?px(m.stop):'—'}</b></span><span>Target 1<b>{m.target1?px(m.target1):'—'}</b></span><span>Target 2<b>{m.target?px(m.target):'—'}</b></span><span>Value<b>${Math.round(Math.abs(pos.marketValue)).toLocaleString()}</b></span></div>
@@ -120,7 +132,7 @@ function SimTrade({pos,p,pnl,onPatch,onExit}){
   <button type="button" className="posline" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
    <span className="chev">{expanded?'▾':'▸'}</span><b className="postick">{pos.t}</b>
    <span className={'badge mini '+(pos.direction==='SHORT'?'r':'g')}>{pos.direction}</span>
-   <span className="posmeta">{pos.qty} @ {px(pos.entry)} → {p?px(p):'—'}</span>
+   <span className="posmeta">{pos.qty} shares</span><span className="posvalue">${Math.round((p??pos.entry)*pos.qty).toLocaleString()}</span>
    <span className={'pospnl '+(pnl>=0?'up':'down')}>{money(pnl)} <small>({pct>=0?'+':''}{pct.toFixed(1)}%)</small></span></button>
   {expanded&&<div className="posdetail">
    <div className="grid compactgrid"><span>Stop<b>{px(pos.stop)}{pos.trailingOn?' ↥':''}</b></span><span>Target 1<b>{pos.target1?px(pos.target1):'—'}</b></span><span>Target 2<b>{px(pos.target)}</b></span><span>Value<b>${Math.round((p??pos.entry)*pos.qty).toLocaleString()}</b></span></div>
@@ -135,7 +147,7 @@ function SimTrade({pos,p,pnl,onPatch,onExit}){
 function EquityBreakdown({alp,alpUnrealized}){
  const s=alp?.summary;if(!s)return null;
  const cell=(label,val,sub)=><span>{label}<b className={val==null?'':val>=0?'up':'down'}>{val==null?'—':(label.startsWith('Original')||label.startsWith('Cash')?'$'+Math.round(val).toLocaleString():money(val))}</b>{sub&&<small>{sub}</small>}</span>;
- return <div className="card"><b>Where the money is</b>
+ const[open,setOpen]=useState(false);return <div className="card simple"><button type="button" className="expandhead" aria-expanded={open} onClick={()=>setOpen(!open)}><b>Money details</b><span>{open?'Hide':'Show'}</span></button>{open&&<>
   <div className="grid">
    {cell('Original value',s.original,'Alpaca paper start')}
    {cell('Booked profit',s.bookedPnl,'realised, already in cash')}
@@ -143,11 +155,11 @@ function EquityBreakdown({alp,alpUnrealized}){
    {cell('Total P&L',s.totalPnl,'booked + open')}
   </div>
   <p className="why">Equity ${Math.round(s.equity).toLocaleString()} = Original ${Math.round(s.original).toLocaleString()} {money(s.bookedPnl)} booked {money(s.openPnl??alpUnrealized)} open. Cash ${Math.round(s.cash).toLocaleString()} + positions ${Math.round(s.positionsValue).toLocaleString()}.</p>
-  {s.bookedToday!=null&&<p className="why">Booked today: <b className={s.bookedToday>=0?'up':'down'}>{money(s.bookedToday)}</b>{s.sellsToday?` from ${s.sellsToday} sell${s.sellsToday===1?'':'s'} (${'$'+Math.round(s.proceedsToday||0).toLocaleString()} proceeds into cash)`:''}. Selling moves profit from Open to Booked — it is already counted in equity, not added on top.</p>}
+  {s.bookedToday!=null&&<p className="why">Booked today: <b className={s.bookedToday>=0?'up':'down'}>{money(s.bookedToday)}</b>{s.sellsToday?` from ${s.sellsToday} sell${s.sellsToday===1?'':'s'} (${'$'+Math.round(s.proceedsToday||0).toLocaleString()} proceeds into cash)`:''}. Selling moves profit from Open to Booked — it is already counted in equity, not added on top.</p>}</>}
  </div>}
 export default function Page(){
- const[tab,setTab]=useState('Today');const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
- const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('loading live scan…');
+ const[tab,setTab]=useState('Depot');const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
+ const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('Loading…');
  const[paper,setPaper]=useState([]);const[closed,setClosed]=useState([]);
  const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:true,halted:false,risk:500});
  const[sel,setSel]=useState(null);const[q,setQ]=useState('');
@@ -160,9 +172,9 @@ export default function Page(){
  const loaded=useRef(false);
  const halted=settings.halted;
  const loadSignals=()=>fetch('/api/signals').then(r=>r.json()).then(d=>{
-   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Live · ${d.source} · as of ${d.asOf} · ${d.scanned} Nasdaq-100 scanned · prices = latest close, refreshes hourly`)}
-   else setMeta('Live scan unavailable — showing demo data');
- }).catch(()=>setMeta('Live scan unavailable — showing demo data'));
+   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Nasdaq-100 · ${d.asOf}`)}
+   else setMeta('Demo data');
+ }).catch(()=>setMeta('Demo data'));
  const loadAlpaca=()=>fetch('/api/alpaca/account').then(r=>r.json()).then(d=>{
    setAlp(d);
    if(d.connected){
@@ -278,7 +290,7 @@ export default function Page(){
        const d=await r.json();
        if(!d.ok){say(`Alpaca rejected: ${d.error}`);return}
        saveMeta({...meta2,[s.t]:{stop:s.stop,initialStop:s.stop,target:s.target2??s.target,target1:s.target1,stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,direction:s.direction||'LONG',entry:s.p,highWater:s.p,trailDist:riskPerShare}});
-       setConfirm(null);setTab('Paper');say(`Alpaca paper order ${d.order.status}: ${s.direction||'LONG'} ${s.t} × ${qty}${stopLoss?' · stop '+px(s.stop):''}${target?' · target '+px(s.target2??s.target):''}`);
+       setConfirm(null);setTab('Depot');say(`Alpaca paper order ${d.order.status}: ${s.direction||'LONG'} ${s.t} × ${qty}${stopLoss?' · stop '+px(s.stop):''}${target?' · target '+px(s.target2??s.target):''}`);
        setTimeout(loadAlpaca,1500);return;
      }catch(e){say('Alpaca order failed — not executed');return}
    }
@@ -286,7 +298,7 @@ export default function Page(){
      target:s.target2??s.target,target1:s.target1,riskPerShare,riskDollars:Math.round(qty*riskPerShare),
      stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,
      date:new Date().toISOString().slice(0,10),simulated:true};
-   save([pos,...paper]);setConfirm(null);setTab('Paper');
+   save([pos,...paper]);setConfirm(null);setTab('Depot');
    say(`Executed ${pos.direction} ${pos.t} × ${qty} @ ${px(s.p)} — simulated (Alpaca not connected)`)};
  const exitAlpaca=async p=>{
    say(`Exiting ${p.symbol} on Alpaca paper…`);
@@ -315,87 +327,86 @@ export default function Page(){
  const pts=found?.closes?found.closes.map((c,i,arr)=>`${i/(arr.length-1)*300},${85-(c-Math.min(...arr))/(Math.max(...arr)-Math.min(...arr)||1)*75}`).join(' '):'0,70 60,55 120,62 180,38 240,45 300,30';
  const cq=confirm?Math.max(1,Math.floor(confirm.risk/(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop)||confirm.s.p*0.04))):0;
  return <main>
- <header><img className="logo" src="/icons/mark.png" alt="Raanu" width="40" height="40"/><b>Raanu Trading</b><span className="demo">{alpacaOn?'ALPACA PAPER':live?'LIVE SIGNALS · SIMULATED':'DEMO DATA'}</span>
+ <header><img className="logo" src="/icons/mark.png" alt="Raanu" width="40" height="40"/><b>Raanu Trading</b><span className="demo">{alpacaOn?'PAPER':live?'LIVE':'DEMO'}</span>
  <KillPill halted={halted} onToggle={()=>saveSettings({...settings,halted:!halted})}/></header>
- <p className="muted">{meta}{halted?' · HALTED — no new trades':''}</p>
+ <p className="muted">{meta}{halted?' · Trading halted':''}</p>
  {toast&&<div className="toast">{toast}</div>}
- {tab==='Today'&&<section><p className="label">{alpacaOn?'Alpaca paper equity':'Paper equity (simulated)'}</p><h1>${Math.round(equity).toLocaleString()}</h1>
+ {tab==='Depot'&&<section>
+ <p className="label">Paper money</p><h1>${Math.round(equity).toLocaleString()}</h1>
  {alpacaOn
-  ?<p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alp.summary?.bookedPnl??0)} booked profit · {money(alpUnrealized)} open P&amp;L · {alpPositions.length} Alpaca positions · cash ${Math.round(alp.account.cash).toLocaleString()} · paper, no real money</p>
-  :<p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open · {money(realized)} closed · {paper.length} open · simulated{alp?.reason?` (${alp.reason})`:''}</p>}
- {alpacaOn&&<><EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/><AlpacaPositions positions={alpPositions} meta2={meta2} quotes={quotes} dayPnl={alp.account.dayPnl} onToggleProtection={toggleProtection} onExit={exitAlpaca} onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/></>}
- <p className="muted">{inZone.length} in buy zone · {approaching.length} approaching · {shorts.length} short watch</p>
- <h2>⚡ Execute ready ({ready.length})</h2>{ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">No confident signal right now — Telegram alerts only when one becomes ready.</p>}
- <h2>Buy zone now</h2>{inZone.length?inZone.slice(0,8).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">None in zone on latest close. Patience is a position.</p>}
- <h2>Approaching</h2>{approaching.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}
- <h2>Short watch (paper only)</h2>{shorts.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
- {tab==='Signals'&&<section><h1 className="small">Nasdaq-100 signals</h1>
+  ?<p className={alp.account.dayPnl>=0?'up bigline':'down bigline'}>{money(alp.account.dayPnl)} today</p>
+  :<p className={equity>=100000?'up bigline':'down bigline'}>{money(equity-100000)} total</p>}
+ </section>}
+ {tab==='Signals'&&<section><h1 className="small">Signals</h1>
 <div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>{x} ({signals.filter(s=>(s.direction||'LONG')===x).length})</button>)}</div>
-{dir==='SHORT'&&<p className="muted">SHORT = paper only. Backtest: 720 trades, −$26,119 — do not auto-trade shorts.</p>}
+{dir==='SHORT'&&<p className="muted">Paper only.</p>}
 <div className="pills">{['All','EXECUTE READY','IN ZONE','APPROACHING','EXTENDED','SHORT WATCH'].map(x=><button key={x} className={f===x?'pill on':'pill'} onClick={()=>setF(x)}>{x}</button>)}</div>
  {list.slice(0,40).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
- {tab==='Analyse'&&found&&<section><h1 className="small">Analyse</h1><input placeholder="Search ticker e.g. NVDA" value={q} onChange={e=>setQ(e.target.value)}/>
+ {tab==='Analyse'&&found&&<section><button className="ghost" onClick={()=>setTab('Signals')}>← Signals</button><h1 className="small">Analyse</h1><input placeholder="Search ticker e.g. NVDA" value={q} onChange={e=>setQ(e.target.value)}/>
  <div className="card"><b className="tick">{found.t}</b> <span className={'badge '+found.cls}>{found.zone}</span><h1 className="mid">{found.verdict}</h1>
  <div className="chart"><div className="zoneband">Buy zone {found.entry} · price {px(found.p)}</div><svg viewBox="0 0 300 90"><polyline points={pts} fill="none" stroke="#00C805" strokeWidth="3"/></svg></div>
- <p className="why">{found.why}. {found.direction} · Entry {found.entry} · Stop {found.stop} · Target1 {found.target1} · Target2 {found.target2} · R {found.rr} · Invalidation: {found.invalidation}</p>
- <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>▶ Execute {found.direction||'LONG'}</button></div></section>}
- {tab==='Paper'&&<section><h1 className="small">Paper trading</h1><p className="label">{alpacaOn?'Alpaca paper equity':'Simulated equity'}</p><h1>${Math.round(equity).toLocaleString()}</h1>
- {alpacaOn
-  ?<><p className={alp.account.dayPnl>=0?'up':'down'}>{money(alp.account.dayPnl)} today · {money(alp.summary?.bookedPnl??0)} booked profit · {money(alpUnrealized)} open P&amp;L · cash ${Math.round(alp.account.cash).toLocaleString()} · buying power ${Math.round(alp.account.buyingPower).toLocaleString()}</p>
-  <EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>
-  <p className="muted">Connected to Alpaca PAPER — real paper orders, live IEX prices, no real money. Refreshes every 15s.</p></>
-  :<><p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open P&amp;L · {money(realized)} closed P&amp;L</p>
-  <p className="muted">Simulated in this browser{alp?.reason?` — Alpaca not connected: ${alp.reason}`:''}. No real money.</p></>}
+ <div className="grid simplegrid"><span>Entry<b>{found.entry}</b></span><span>Stop<b>{px(found.stop)}</b></span><span>Target<b>{px(found.target2??found.target)}</b></span></div><p className="why">{found.why}</p>
+ <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>Execute {found.direction||'LONG'}</button></div></section>}
+ {tab==='Depot'&&<section>
+ {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
+ {!alpacaOn&&<> <h2>Ready to trade</h2>
+ {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)
+  :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
+ <button className="ghost big" onClick={()=>setTab('Signals')}>See all signals</button>
+</>}
  {alpacaOn&&<><AlpacaPositions positions={alpPositions} meta2={meta2} quotes={quotes} dayPnl={alp.account.dayPnl} onToggleProtection={toggleProtection} onExit={exitAlpaca} onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/>
- {(alp.orders||[]).length>0&&<><h2>Executions by month</h2><p className="muted">Tap a month, then a date to expand. Header P&amp;L = Alpaca account day P&amp;L for that date.</p>
+ <h2>Ready to trade</h2>
+ {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)
+  :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
+ <button className="ghost big" onClick={()=>setTab('Signals')}>See all signals</button>
+ {(alp.orders||[]).length>0&&<><h2>History</h2>
  {<GroupedByMonthDate groups={groupByDate(alp.orders,o=>o.filledAt||o.submittedAt||o.createdAt,()=>null).map(g=>({...g,pnl:alp.dailyPnl?.[g.key]??0,hasPnl:alp.dailyPnl?.[g.key]!=null}))} noun="order" pnlLabel="Alpaca account day P&L" prefix="ord" renderItems={g=><>
     {g.items.map(o=><div className="listrow" key={o.id}><b>{o.symbol}</b><span>{o.side} {o.qty} {o.type}{o.filledAvg?` @ ${px(o.filledAvg)}`:''}{o.filledAt||o.submittedAt?` · ${fmtTime(o.filledAt||o.submittedAt)}`:''}</span><span className="muted">{o.status}</span></div>)}
    </>}/>}</>}
  </>}
- <div className="card"><b>Global switches</b><p className="why">These apply to every open trade. Per-trade switches are on each position below.</p>
+ <details className="card simple"><summary><b>Settings</b></summary>
   <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
   <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
   <Switch label="Trailing stop (new trades)" sub="ON by default for every trade — stop follows price to book profit" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
   <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
   {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
- </div>
- <h2>Simulated trades in this browser ({paper.length})</h2>
- {paper.length?<><p className="muted">Grouped by month, then opened date — tap to expand. Header P&amp;L = open P&amp;L of that date's trades.</p>
+ </details>
+ {paper.length>0&&<h2>Simulated trades ({paper.length})</h2>}
+ {paper.length?<>
  {<GroupedByMonthDate groups={groupByDate(paper,pos=>pos.date,pos=>pnlOf(pos))} noun="trade" pnlLabel="Open P&L for trades opened this date" prefix="sim" renderItems={g=><>
  {g.items.map(pos=><SimTrade key={pos.id} pos={pos} p={priceOf(pos.t)} pnl={pnlOf(pos)} onPatch={patchPos} onExit={exitTrade}/>)}
  </>}/>}</>
-  :<p className="muted">No open trades. Tap ▶ Execute on any signal to start.</p>}
- {closed.length>0&&<><h2>Closed trades by month</h2><p className="muted">Tap a month, then a date to expand. Header P&amp;L = realised P&amp;L closed that date.</p>
+  :(!alpacaOn?<p className="muted">No open trades.</p>:null)}
+ {closed.length>0&&<><h2>Closed trades</h2>
  {<GroupedByMonthDate groups={groupByDate(closed,c=>c.exitDate||c.date,c=>c.pnl)} noun="trade" pnlLabel="Realised P&L closed this date" prefix="closed" renderItems={g=><>
   {g.items.map((c,i)=><div className="listrow" key={g.key+'-'+i}><b>{c.t}</b><span>{c.direction} {c.qty} @ {px(c.entry)} → {px(c.exitPrice)} · {c.exitReason}</span><span className={c.pnl>=0?'up':'down'}>{money(c.pnl)}</span></div>)}
  </>}/>}</>}
- <div className="card"><b>Risk limits</b><p className="why">Default risk $500/trade (0.5% of $100k), choose $250/$500/$1,000 on the confirm sheet · max 8 positions advised · 1.5% max daily loss halt advised · kill switch above. Alpaca paper orders execute for real on paper when connected; browser-simulated trades stay separate below.</p></div></section>}
- {tab==='Proof'&&<section><h1 className="small">Proof — honest numbers</h1>
- <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades, 38.4% win, 3y walk-forward. Caveats: no costs/slippage, survivorship. Paper-trade before trusting.</p></div>
- <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades, 36.1% win, both halves negative. Paper only — do not auto-trade shorts.</p></div>
- <div className="card"><b>January 2027 strategy test — baseline</b><h1 className="mid">$96,602</h1><p className="why">Clean slate 30 Dec 2026: all paper trades exited, 0 positions, cash = equity. January picks tracked from this baseline: equity vs $96,602, booked + open P&L, win rate, avg R, max drawdown, vs SPY. Weekly profitability review every Friday after US close; only confident LONG/SHORT execute-ready signals, stop+trailing ON by default, shorts paper-only. No real money until January proof reviewed.</p></div>
- <p className="muted">No strategy has beaten SPY buy-and-hold yet. No daily-profit guarantee. Live paper track record builds from your simulated positions.</p></section>}
+ <details className="card simple"><summary><b>Risk limits</b></summary><p className="why">Risk $250 / $500 / $1,000 per trade. Stop + trailing ON by default.</p></details></section>}
+ {tab==='Proof'&&<section><h1 className="small">Proof</h1>
+ <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades · 38% win · 3 years. Before costs.</p></div>
+ <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades · 36% win. Paper only.</p></div>
+ <div className="card"><b>January test starts</b><h1 className="mid">$96,602</h1><p className="why">Start: 30 Dec 2026. January test vs this baseline. No real money until reviewed.</p></div>
+ <p className="muted">No daily-profit guarantee.</p></section>}
  {confirm&&<div className="sheetwrap" onClick={()=>setConfirm(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
   <div className="row"><b className="tick">{confirm.s.t}</b><span className={'badge '+(confirm.s.direction==='SHORT'?'r':'g')}>{confirm.s.direction}</span><span className="price">{px(confirm.s.p)}</span></div>
-  <p className="why">{alpacaOn?'Confirm Alpaca PAPER order — no real money. Stop/target become real Alpaca bracket legs.':'Confirm paper trade — simulated, no real money.'}</p>
+  <p className="why">Paper only — no real money.</p>
   <div className="grid">
    <span>Entry<b>{px(confirm.s.p)}</b></span>
    <span>Stop loss<b>{px(confirm.s.stop)}</b></span>
-   <span>Target 1<b>{px(confirm.s.target1??confirm.s.target)}</b></span>
-   <span>Target 2<b>{px(confirm.s.target2??confirm.s.target)}</b></span>
+   <span>Target<b>{px(confirm.s.target2??confirm.s.target)}</b></span>
    <span>Shares<b>{cq}</b></span>
    <span>Risk if stop hits<b className="down">−${Math.round(cq*(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop))).toLocaleString()}</b></span>
-   <span>Profit at Target 2<b className="up">+${Math.round(cq*Math.abs((confirm.s.target2??confirm.s.target)-confirm.s.p)).toLocaleString()}</b></span>
+   <span>Profit at target<b className="up">+${Math.round(cq*Math.abs((confirm.s.target2??confirm.s.target)-confirm.s.p)).toLocaleString()}</b></span>
    <span>Trade value<b>${Math.round(cq*confirm.s.p).toLocaleString()}</b></span>
   </div>
-  {confirm.s.targetReason&&<p className="why">🎯 Auto-set from history: {confirm.s.targetReason}. No manual target needed.</p>}
+  {confirm.s.targetReason&&<details><summary className="muted">Why this target?</summary><p className="why">{confirm.s.targetReason}</p></details>}
   <p className="label">Risk per trade</p>
   <div className="pills">{[250,500,1000].map(r=><button key={r} className={confirm.risk===r?'pill on':'pill'} onClick={()=>setConfirm({...confirm,risk:r})}>${r}</button>)}</div>
-  <Switch label="Stop loss" sub={`ON by default — auto-exit at ${px(confirm.s.stop)}`} on={confirm.stopLoss} onChange={v=>setConfirm({...confirm,stopLoss:v})}/>
-  <Switch label="Target exit" sub={`Auto-exit at Target 2 ${px(confirm.s.target2??confirm.s.target)}`} on={confirm.target} onChange={v=>setConfirm({...confirm,target:v})}/>
-  <Switch label="Trailing stop" sub="ON by default — stop follows price to book profit" on={confirm.trailing} onChange={v=>setConfirm({...confirm,trailing:v,stopLoss:v?true:confirm.stopLoss})}/>
-  <button className={confirm.s.direction==='SHORT'?'execute short big':'execute big'} onClick={execute}>▶ Execute {confirm.s.direction} {confirm.s.t} × {cq}</button>
+  <Switch label="Stop loss" sub={`Exit at ${px(confirm.s.stop)}`} on={confirm.stopLoss} onChange={v=>setConfirm({...confirm,stopLoss:v})}/>
+  <Switch label="Target exit" sub={`Exit at ${px(confirm.s.target2??confirm.s.target)}`} on={confirm.target} onChange={v=>setConfirm({...confirm,target:v})}/>
+  <Switch label="Trailing stop" sub="Stop follows price up" on={confirm.trailing} onChange={v=>setConfirm({...confirm,trailing:v,stopLoss:v?true:confirm.stopLoss})}/>
+  <button className={confirm.s.direction==='SHORT'?'execute short big':'execute big'} onClick={execute}>Execute {confirm.s.direction} {confirm.s.t}</button>
   <button className="ghost big" onClick={()=>setConfirm(null)}>Cancel</button>
  </div></div>}
- <nav>{TABS.map(t=><button key={t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}{t==='Paper'&&(paper.length+alpPositions.length)?` (${paper.length+alpPositions.length})`:''}</button>)}</nav>
+ <nav>{TABS.map(t=><button key={t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}{t==='Depot'&&(paper.length+alpPositions.length)?` (${paper.length+alpPositions.length})`:''}</button>)}</nav>
  </main>}
