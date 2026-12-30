@@ -62,7 +62,23 @@ export function analyse(ticker,ts,o,h,l,c,v){
   const rrNum=Math.abs(target2-mid)/risk;
   const invalidation=direction==='LONG'?`daily close below EMA50 ($${r2(e50)}) or stop $${r2(stop)}`:`daily close above EMA50 ($${r2(e50)}) or stop $${r2(stop)}`;
   const verdict=Math.max(-100,Math.min(100,Math.round((price>e50?25:-25)+(e50>e200?25:-25)+(e20>e50?20:-20)+(R-50)*0.6)));
-  const why=zone==='IN ZONE'?'In buy zone — pullback to rising EMA20 in uptrend'
+  // ---- EXECUTE READY: confident only (all gates must pass) ----
+  const volAvg=v&&v.length>21?v.slice(-21,-1).reduce((a,b)=>a+(b||0),0)/20:0;
+  const volRatio=volAvg&&v[i]?v[i]/volAvg:1;
+  let confidence=0;const checks=[];
+  const gate=(ok,pts,label)=>{if(ok)confidence+=pts;checks.push((ok?'✓ ':'✗ ')+label);return ok};
+  let executeReady=false;
+  if(long){
+    const g=[gate(zone==='IN ZONE',30,'in buy zone'),gate(verdict>=40,20,'verdict ≥ +40'),
+      gate(rrNum>=2,20,'R ≥ 1:2'),gate(R>=38&&R<=60,15,'RSI 38–60'),gate(volRatio>=0.8,15,'volume ≥ 0.8× avg')];
+    executeReady=g.every(Boolean)&&confidence>=85;
+  }else{
+    const g=[gate(zone==='SHORT WATCH',25,'short watch at falling EMA20'),gate(dist>=-1.5&&dist<=1.5,15,'at EMA20, not fallen away'),
+      gate(verdict<=-50,20,'verdict ≤ −50'),gate(rrNum>=2,20,'R ≥ 1:2'),gate(R>=40&&R<=58,10,'RSI 40–58'),gate(volRatio>=0.8,10,'volume ≥ 0.8× avg')];
+    executeReady=g.every(Boolean)&&confidence>=85;
+  }
+  const why=executeReady?`EXECUTE READY — confident ${direction}, all gates pass`
+    :zone==='IN ZONE'?'In buy zone — pullback to rising EMA20 in uptrend'
     :zone==='APPROACHING'?`Wait — ${r2(dist-1.5)}% above zone`
     :zone==='EXTENDED'?'Too extended — wait for pullback'
     :zone==='SHORT WATCH'?'Short watch — rally into falling EMA20, paper only, backtest loses'
@@ -72,6 +88,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
     stop:r2(stop),target:r2(target2),target1:r2(target1),target2:r2(target2),
     rr:`1 : ${r2(rrNum)}`,targetReason,atr:r2(A),swingHigh:r2(hi60),swingLow:r2(lo60),invalidation,
     riskPerShare:r2(risk),ema20:r2(e20),ema50:r2(e50),rsi:r2(R),dist:r2(dist),
+    executeReady,confidence,volRatio:r2(volRatio),readyChecks:checks,
     verdict:`${verdict>0?'+':''}${verdict} ${verdict>20?'Bullish':verdict<-20?'Bearish':'Neutral'}`,
     why,asOf:new Date(ts[i]*1000).toISOString().slice(0,10),
     closes:c.slice(-60).map(r2)};
@@ -83,7 +100,14 @@ async function fetchTicker(t){
   if(!res.ok) throw new Error(t+' '+res.status);
   const j=await res.json(),r=j.chart.result[0],q=r.indicators.quote[0];
   const rows=r.timestamp.map((ts,i)=>[ts,q.open[i],q.high[i],q.low[i],q.close[i],q.volume[i]]).filter(x=>x[4]!=null);
-  return analyse(t,rows.map(x=>x[0]),rows.map(x=>x[1]),rows.map(x=>x[2]),rows.map(x=>x[3]),rows.map(x=>x[4]),rows.map(x=>x[5]));
+  const cols=n=>rows.map(x=>x[n]);
+  const cur=analyse(t,cols(0),cols(1),cols(2),cols(3),cols(4),cols(5));
+  if(cur){ // was it already execute-ready last session? (stateless alert dedupe)
+    const prev=analyse(t,cols(0).slice(0,-1),cols(1).slice(0,-1),cols(2).slice(0,-1),cols(3).slice(0,-1),cols(4).slice(0,-1),cols(5).slice(0,-1));
+    cur.prevReady=!!(prev&&prev.executeReady&&prev.direction===cur.direction);
+    cur.newReady=cur.executeReady&&!cur.prevReady;
+  }
+  return cur;
 }
 
 export async function scan(){
@@ -93,7 +117,7 @@ export async function scan(){
     for(const b of batch){if(b.status==='fulfilled'&&b.value)out.push(b.value);else failed++}
   }
   const rank={'IN ZONE':0,'APPROACHING':1,'SHORT WATCH':2,'BELOW ZONE':3,'EXTENDED':4,'NO ZONE':5};
-  out.sort((a,b)=>rank[a.zone]-rank[b.zone]||Math.abs(a.dist)-Math.abs(b.dist));
+  out.sort((a,b)=>(b.executeReady-a.executeReady)||rank[a.zone]-rank[b.zone]||b.confidence-a.confidence||Math.abs(a.dist)-Math.abs(b.dist));
   const asOf=out.reduce((m,s)=>s.asOf>m?s.asOf:m,'');
   return {source:'Yahoo Finance daily',asOf,scanned:out.length,failed,signals:out};
 }
