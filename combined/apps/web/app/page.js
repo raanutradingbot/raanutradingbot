@@ -75,7 +75,7 @@ function GroupedByMonthDate({groups,noun,pnlLabel,prefix,renderItems}){
  return <>{months.map(m=><MonthGroup key={prefix+'-m-'+m.key} month={m} noun={noun}>
   {m.groups.map(g=><DateGroup key={prefix+'-'+g.key} noun={noun} pnlLabel={pnlLabel} group={g}>{renderItems(g)}</DateGroup>)}
  </MonthGroup>)}</>}
-function Card({s,onExecute,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">{px(s.p)}</span></div>
+function Card({s,onExecute,onAnalyse,halted}){return <div className={'card'+(s.executeReady?' ready':'')}><div className="row"><b className="tick">{s.t}</b>{s.executeReady?<span className={'badge readybadge '+(s.direction==='SHORT'?'short':'')}>⚡ EXECUTE READY · {s.confidence}</span>:<span className={'badge '+s.cls}>{s.zone}{s.confidence!=null?` · ${s.confidence}`:''}</span>}<span className="price">{px(s.p)}</span></div>
 <div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
 <div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
 {s.targetReason&&<p className="why">🎯 Auto target: {s.targetReason}</p>}
@@ -279,7 +279,8 @@ export default function Page(){
    const exits=paper.map(pos=>({...pos,exitPrice:priceOf(pos.t)??pos.entry,pnl:Math.round(pnlOf(pos)),exitReason:'Close all',exitDate:new Date().toISOString().slice(0,10)}));
    save([], [...exits,...closed]);say(`Closed all ${exits.length} trades ${money(exits.reduce((a,e)=>a+e.pnl,0))}`)};
  const patchPos=(pos,patch)=>save(paper.map(x=>x.id===pos.id?{...x,...patch}:x));
- const list=signals.filter(s=>(s.direction||'LONG')===dir&&(f==='All'||s.zone===f));
+ const list=signals.filter(s=>(s.direction||'LONG')===dir&&(f==='All'||(f==='EXECUTE READY'?s.executeReady:s.zone===f)));
+ const ready=signals.filter(s=>s.executeReady);
  const inZone=signals.filter(s=>s.zone==='IN ZONE'),approaching=signals.filter(s=>s.zone==='APPROACHING'),shorts=signals.filter(s=>s.zone==='SHORT WATCH');
  const analyse=s=>{setSel(s);setTab('Analyse')};
  const found=signals.find(s=>s.t===q.trim().toUpperCase())||sel||inZone[0]||signals[0];
@@ -296,13 +297,14 @@ export default function Page(){
   :<p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open · {money(realized)} closed · {paper.length} open · simulated{alp?.reason?` (${alp.reason})`:''}</p>}
  {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
  <p className="muted">{inZone.length} in buy zone · {approaching.length} approaching · {shorts.length} short watch</p>
+ <h2>⚡ Execute ready ({ready.length})</h2>{ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">No confident signal right now — Telegram alerts only when one becomes ready.</p>}
  <h2>Buy zone now</h2>{inZone.length?inZone.slice(0,8).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">None in zone on latest close. Patience is a position.</p>}
  <h2>Approaching</h2>{approaching.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}
  <h2>Short watch (paper only)</h2>{shorts.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
  {tab==='Signals'&&<section><h1 className="small">Nasdaq-100 signals</h1>
 <div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>{x} ({signals.filter(s=>(s.direction||'LONG')===x).length})</button>)}</div>
 {dir==='SHORT'&&<p className="muted">SHORT = paper only. Backtest: 720 trades, −$26,119 — do not auto-trade shorts.</p>}
-<div className="pills">{['All','IN ZONE','APPROACHING','EXTENDED','SHORT WATCH'].map(x=><button key={x} className={f===x?'pill on':'pill'} onClick={()=>setF(x)}>{x}</button>)}</div>
+<div className="pills">{['All','EXECUTE READY','IN ZONE','APPROACHING','EXTENDED','SHORT WATCH'].map(x=><button key={x} className={f===x?'pill on':'pill'} onClick={()=>setF(x)}>{x}</button>)}</div>
  {list.slice(0,40).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
  {tab==='Analyse'&&found&&<section><h1 className="small">Analyse</h1><input placeholder="Search ticker e.g. NVDA" value={q} onChange={e=>setQ(e.target.value)}/>
  <div className="card"><b className="tick">{found.t}</b> <span className={'badge '+found.cls}>{found.zone}</span><h1 className="mid">{found.verdict}</h1>
