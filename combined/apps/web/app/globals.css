@@ -12,3 +12,16 @@ input{width:100%;background:#161616;border:1px solid #333;color:#fff;border-radi
 nav{position:fixed;bottom:0;left:0;right:0;background:#000;border-top:1px solid #222;display:flex;justify-content:space-around;padding:14px 4px calc(14px + env(safe-area-inset-bottom))}
 nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav button.on{color:#00C805;font-weight:800}
 @media(max-width:560px){h1{font-size:44px}.grid{grid-template-columns:repeat(2,1fr)}}
+.execute{background:#00C805;color:#000;border:0;border-radius:99px;padding:14px 26px;font-weight:900;font-size:16px}
+.execute.short{background:#FF5000;color:#fff}.execute:disabled{opacity:.35}.execute.big,.ghost.big{width:100%;margin-top:10px;padding:16px}
+.exit{background:#FF5000;color:#fff;border:0;border-radius:99px;padding:14px 26px;font-weight:900;width:100%;margin-top:12px;font-size:16px}
+.exitall{background:none;color:#FF5000;border:1px solid #FF5000;border-radius:99px;padding:12px 22px;font-weight:800;width:100%;margin-top:12px}
+.switchrow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-top:1px solid #1c1c1c;color:#fff;padding:14px 0;text-align:left}
+.switchrow span:first-child{flex:1}.switchrow small{display:block;color:#888;margin-top:2px}
+.switch{width:52px;height:30px;border-radius:99px;background:#333;position:relative;flex:none;transition:background .15s}
+.switch.on{background:#00C805}.knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on .knob{left:25px}
+.poscard{border:1px solid #222;border-radius:18px;padding:16px;margin:12px 0;background:#0a0a0a}
+.sheetwrap{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#111;border-top:1px solid #333;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:720px;max-height:92vh;overflow-y:auto}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#00C805;color:#000;font-weight:800;border-radius:99px;padding:12px 20px;z-index:60;max-width:92vw;text-align:center}
