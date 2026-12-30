@@ -8,11 +8,19 @@ const DEMO=[
 const TABS=['Today','Signals','Analyse','Paper','Proof'];
 const money=x=>(x<0?'−$':'+$')+Math.abs(Math.round(x)).toLocaleString();
 const px=x=>'$'+Number(x).toFixed(2);
-function Switch({on,onChange,label,sub}){
+function Switch({on,onChange,label,sub,danger}){
  return <button type="button" className="switchrow" onClick={()=>onChange(!on)} aria-pressed={on}>
   <span><b>{label}</b>{sub&&<small>{sub}</small>}</span>
-  <span className={'switch'+(on?' on':'')}><span className="knob"/></span>
-  <b className={on?'up':'muted'}>{on?'ON':'OFF'}</b></button>}
+  <span className={'switch'+(on?' on':'')+(danger?' danger':'')}><span className="knob"/></span>
+  <b className={on?(danger?'down':'up'):'muted'}>{on?'ON':'OFF'}</b></button>}
+function KillPill({halted,onToggle}){
+ return <button type="button" className={'killpill'+(halted?' halted':'')} onClick={onToggle}
+  aria-pressed={halted} aria-label={halted?'Kill switch on, trading halted. Tap to resume':'Kill switch off, trading on. Tap to halt new trades'}
+  title={halted?'Kill switch ON — no new trades. Tap to resume':'Kill switch OFF — tap to stop new trades'}>
+  <span className="killdot"/>
+  <span className="killlabel">{halted?'Halted':'Trading'}</span>
+  <span className="killtrack"><span className="killknob"/></span>
+ </button>}
 function Card({s,onExecute,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">{px(s.p)}</span></div>
 <div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
 <div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
@@ -96,8 +104,8 @@ export default function Page(){
  const pts=found?.closes?found.closes.map((c,i,arr)=>`${i/(arr.length-1)*300},${85-(c-Math.min(...arr))/(Math.max(...arr)-Math.min(...arr)||1)*75}`).join(' '):'0,70 60,55 120,62 180,38 240,45 300,30';
  const cq=confirm?Math.max(1,Math.floor(confirm.risk/(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop)||confirm.s.p*0.04))):0;
  return <main>
- <header><div className="logo">R</div><b>Raanu Trading</b><span className="demo">{live?'LIVE SIGNALS':'DEMO DATA'}</span>
- <button className="kill" onClick={()=>saveSettings({...settings,halted:!halted})}>{halted?'▶ Resume':'⛔ Kill switch'}</button></header>
+ <header><img className="logo" src="/icons/mark.png" alt="Raanu" width="40" height="40"/><b>Raanu Trading</b><span className="demo">{live?'LIVE SIGNALS':'DEMO DATA'}</span>
+ <KillPill halted={halted} onToggle={()=>saveSettings({...settings,halted:!halted})}/></header>
  <p className="muted">{meta}{halted?' · HALTED — no new trades':''}</p>
  {toast&&<div className="toast">{toast}</div>}
  {tab==='Today'&&<section><p className="label">Paper equity (simulated)</p><h1>${Math.round(equity).toLocaleString()}</h1>
@@ -123,7 +131,7 @@ export default function Page(){
   <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
   <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
   <Switch label="Trailing stop (new trades)" sub="Stop follows price up (long) / down (short)" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
-  <Switch label="Kill switch" sub="Stops all new trades" on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
+  <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
   {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
  </div>
  <h2>Open trades ({paper.length})</h2>
