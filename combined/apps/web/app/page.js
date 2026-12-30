@@ -373,6 +373,7 @@ export default function Page(){
  {tab==='Proof'&&<section><h1 className="small">Proof — honest numbers</h1>
  <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades, 38.4% win, 3y walk-forward. Caveats: no costs/slippage, survivorship. Paper-trade before trusting.</p></div>
  <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades, 36.1% win, both halves negative. Paper only — do not auto-trade shorts.</p></div>
+ <div className="card"><b>January 2027 strategy test — baseline</b><h1 className="mid">$96,602</h1><p className="why">Clean slate 30 Dec 2026: all paper trades exited, 0 positions, cash = equity. January picks tracked from this baseline: equity vs $96,602, booked + open P&L, win rate, avg R, max drawdown, vs SPY. Weekly profitability review every Friday after US close; only confident LONG/SHORT execute-ready signals, stop+trailing ON by default, shorts paper-only. No real money until January proof reviewed.</p></div>
  <p className="muted">No strategy has beaten SPY buy-and-hold yet. No daily-profit guarantee. Live paper track record builds from your simulated positions.</p></section>}
  {confirm&&<div className="sheetwrap" onClick={()=>setConfirm(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
   <div className="row"><b className="tick">{confirm.s.t}</b><span className={'badge '+(confirm.s.direction==='SHORT'?'r':'g')}>{confirm.s.direction}</span><span className="price">{px(confirm.s.p)}</span></div>
