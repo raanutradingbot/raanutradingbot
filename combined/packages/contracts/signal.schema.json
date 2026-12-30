@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"price":{"type":"number"},"ticker":{"type":"string"},"zone":{"enum":["IN_ZONE","APPROACHING","EXTENDED","BELOW_ZONE","NO_ZONE","SHORT_WATCH"]},"zone_distance_pct":{"type":["number","null"]}},"required":["ticker","price","zone"],"title":"Signal","type":"object"}
