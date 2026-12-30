@@ -54,3 +54,35 @@ nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav bu
 .badge.readybadge{background:#00C805;color:#000;animation:pulse 1.6s infinite}
 .badge.readybadge.short{background:#FF5000;color:#fff}
 @keyframes pulse{50%{opacity:.65}}
+
+/* Compact positions: one-line rows, small expanded detail */
+.poswrap{margin:14px 0}
+.compacthead{margin:0;padding:10px 12px;border-radius:14px;font-size:14px}
+.compacthead .datelabel{font-size:15px}
+.poslist{border:1px solid #222;border-top:0;border-radius:0 0 14px 14px;background:#0a0a0a;overflow:hidden}
+.posrow{border-top:1px solid #1c1c1c}
+.posrow:first-child{border-top:0}
+.datebody .posrow{border-top:1px solid #1c1c1c}
+.posline{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;color:#fff;padding:9px 12px;text-align:left;font-size:13px;min-height:0}
+.posline:active{background:#141414}
+.posline .chev{font-size:12px;width:12px}
+.postick{font-size:15px;letter-spacing:.2px}
+.badge.mini{font-size:9px;padding:2px 6px}
+.posmeta{color:#888;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pospnl{margin-left:auto;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pospnl small{font-size:11px;font-weight:600}
+.posdetail{padding:2px 12px 10px 31px}
+.compactgrid{grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 8px}
+.compactgrid span{font-size:10px}
+.compactgrid b{font-size:13px;margin-top:1px}
+.switchtrio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.miniswitch{display:flex;align-items:center;gap:6px;background:#111;border:1px solid #222;border-radius:10px;color:#fff;padding:6px 8px;font-size:11px;text-align:left;min-width:0}
+.miniswitch .minilabel{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ccc}
+.miniswitch b{font-size:10px}
+.switch.mini{width:36px;height:20px}
+.switch.mini .knob{width:16px;height:16px;top:2px;left:2px}
+.switch.mini.on .knob{left:18px}
+.posactions{display:flex;align-items:center;gap:10px;margin-top:8px}
+.exit.small{width:auto;margin:0 0 0 auto;padding:7px 16px;font-size:13px;font-weight:800}
+.posempty{margin:8px 2px;font-size:13px}
+@media(max-width:560px){.compactgrid{grid-template-columns:repeat(4,1fr)}.posmeta{display:none}.posdetail{padding-left:12px}.miniswitch{gap:4px;padding:6px}.switch.mini{width:32px}.switch.mini.on .knob{left:14px}}
