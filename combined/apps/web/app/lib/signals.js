@@ -64,7 +64,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
   const verdict=Math.max(-100,Math.min(100,Math.round((price>e50?25:-25)+(e50>e200?25:-25)+(e20>e50?20:-20)+(R-50)*0.6)));
   // ---- EXECUTE READY: confident only (all gates must pass) ----
   const volAvg=v&&v.length>21?v.slice(-21,-1).reduce((a,b)=>a+(b||0),0)/20:0;
-  const volRatio=volAvg&&v[i]?v[i]/volAvg:1;
+  const volRatio=volAvg&&v[i]?Math.max(v[i],v[i-1]||0)/volAvg:1; // last bar may be partial intraday
   let confidence=0;const checks=[];
   const gate=(ok,pts,label)=>{if(ok)confidence+=pts;checks.push((ok?'✓ ':'✗ ')+label);return ok};
   let executeReady=false;
