@@ -1,5 +1,5 @@
 'use client';
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef} from 'react';
 const DEMO=[
  {t:'NVDA',p:182.40,zone:'IN ZONE',cls:'g',entry:'180–184',stop:174,target:196,verdict:'+62 Bullish',why:'Pullback to rising EMA20 in uptrend',riskPerShare:8,direction:'LONG',target1:190,target2:196,rr:'1 : 2',invalidation:'daily close below EMA50'},
  {t:'MSFT',p:512.30,zone:'APPROACHING',cls:'a',entry:'495–505',stop:478,target:545,verdict:'+48 Bullish',why:'Wait — 2.1% above zone',riskPerShare:22,direction:'LONG',target1:522,target2:545,rr:'1 : 2',invalidation:'daily close below EMA50'},
@@ -7,59 +7,164 @@ const DEMO=[
 ];
 const TABS=['Today','Signals','Analyse','Paper','Proof'];
 const money=x=>(x<0?'−$':'+$')+Math.abs(Math.round(x)).toLocaleString();
-function Card({s,onBuy,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">${Number(s.p).toFixed(2)}</span></div>
+const px=x=>'$'+Number(x).toFixed(2);
+function Switch({on,onChange,label,sub}){
+ return <button type="button" className="switchrow" onClick={()=>onChange(!on)} aria-pressed={on}>
+  <span><b>{label}</b>{sub&&<small>{sub}</small>}</span>
+  <span className={'switch'+(on?' on':'')}><span className="knob"/></span>
+  <b className={on?'up':'muted'}>{on?'ON':'OFF'}</b></button>}
+function Card({s,onExecute,onAnalyse,halted}){return <div className="card"><div className="row"><b className="tick">{s.t}</b><span className={'badge '+s.cls}>{s.zone}</span><span className="price">{px(s.p)}</span></div>
 <div className="why"><b className={s.direction==='SHORT'?'down':'up'}>{s.direction}</b> · {s.why}{s.rsi?` · RSI ${s.rsi} · EMA20 $${s.ema20}`:''}</div>
-<div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
-<p className="why">Invalidation: {s.invalidation||'daily close beyond EMA50 / stop'}{s.direction==='SHORT'?' · SHORT display/paper only — backtest loses':''}</p>
-<div className="row"><button className="buy" disabled={halted} onClick={()=>onBuy(s)}>{s.direction==='SHORT'?'Paper short':'Paper buy'}</button><button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button></div></div>}
+<div className="grid"><span>Entry<b>{s.entry}</b></span><span>Stop loss<b>{s.stop}</b></span><span>Target 1 (1R)<b>{s.target1??s.target}</b></span><span>Target 2 (2R)<b>{s.target2??s.target}</b></span><span>R multiple<b>{s.rr||'1 : 2'}</b></span><span>Verdict<b>{s.verdict}</b></span></div>
+<p className="why">Invalidation: {s.invalidation||'daily close beyond EMA50 / stop'}{s.direction==='SHORT'?' · SHORT paper only — backtest loses':''}</p>
+<div className="row"><button className={s.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>onExecute(s)}>▶ Execute {s.direction||'LONG'}</button><button className="ghost" onClick={()=>onAnalyse(s)}>Analyse</button></div></div>}
 export default function Page(){
  const[tab,setTab]=useState('Today');const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
  const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('loading live scan…');
- const[paper,setPaper]=useState([]);const[halted,setHalted]=useState(false);const[sel,setSel]=useState(null);const[q,setQ]=useState('');
- useEffect(()=>{fetch('/api/signals').then(r=>r.json()).then(d=>{
-   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Live · ${d.source} · as of ${d.asOf} · ${d.scanned} Nasdaq-100 scanned`)}
+ const[paper,setPaper]=useState([]);const[closed,setClosed]=useState([]);
+ const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:false,halted:false,risk:500});
+ const[sel,setSel]=useState(null);const[q,setQ]=useState('');
+ const[confirm,setConfirm]=useState(null); // {s, stopLoss,target,trailing,risk}
+ const[toast,setToast]=useState('');
+ const loaded=useRef(false);
+ const halted=settings.halted;
+ const loadSignals=()=>fetch('/api/signals').then(r=>r.json()).then(d=>{
+   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Live · ${d.source} · as of ${d.asOf} · ${d.scanned} Nasdaq-100 scanned · prices = latest close, refreshes hourly`)}
    else setMeta('Live scan unavailable — showing demo data');
  }).catch(()=>setMeta('Live scan unavailable — showing demo data'));
-  try{setPaper(JSON.parse(localStorage.getItem('raanu-paper')||'[]'))}catch{}},[]);
- const save=p=>{setPaper(p);try{localStorage.setItem('raanu-paper',JSON.stringify(p))}catch{}};
- const equity=100000+paper.reduce((sum,pos)=>{const s=signals.find(x=>x.t===pos.t);return sum+(s?((pos.direction==='SHORT'?pos.entry-s.p:s.p-pos.entry)*pos.qty):0)},0);
- const buy=s=>{if(halted)return;const qty=Math.max(1,Math.floor(500/(s.riskPerShare||s.p*0.04)));
-   save([...paper,{t:s.t,direction:s.direction||'LONG',qty,entry:s.p,stop:s.stop,target:s.target2??s.target,target1:s.target1,date:new Date().toISOString().slice(0,10),simulated:true}]);
-   setTab('Paper')};
+ useEffect(()=>{loadSignals();const id=setInterval(loadSignals,60000);
+  try{setPaper(JSON.parse(localStorage.getItem('raanu-paper')||'[]'));
+      setClosed(JSON.parse(localStorage.getItem('raanu-closed')||'[]'));
+      const st=JSON.parse(localStorage.getItem('raanu-settings')||'null');if(st)setSettings(s=>({...s,...st}));}catch{}
+  loaded.current=true;return()=>clearInterval(id)},[]);
+ const save=(p,c=closed)=>{setPaper(p);setClosed(c);try{localStorage.setItem('raanu-paper',JSON.stringify(p));localStorage.setItem('raanu-closed',JSON.stringify(c))}catch{}};
+ const saveSettings=st=>{setSettings(st);try{localStorage.setItem('raanu-settings',JSON.stringify(st))}catch{}};
+ const priceOf=t=>signals.find(x=>x.t===t)?.p;
+ const pnlOf=pos=>{const p=priceOf(pos.t);return p==null?0:(pos.direction==='SHORT'?pos.entry-p:p-pos.entry)*pos.qty};
+ const realized=closed.reduce((a,c)=>a+(c.pnl||0),0);
+ const unrealized=paper.reduce((a,pos)=>a+pnlOf(pos),0);
+ const equity=100000+realized+unrealized;
+ const say=m=>{setToast(m);setTimeout(()=>setToast(''),4000)};
+ // Auto-exit + trailing stop, checked whenever prices/settings/positions change.
+ useEffect(()=>{if(!loaded.current||!paper.length)return;
+  let changed=false;const still=[];const exits=[];
+  for(const pos of paper){
+   const p=priceOf(pos.t);if(p==null){still.push(pos);continue}
+   const long=pos.direction!=='SHORT';
+   let stop=pos.stop;
+   if(pos.trailing&&settings.trailing!==false&&pos.trailingOn){
+     const dist=pos.riskPerShare||Math.abs(pos.entry-pos.stop);
+     const trailed=long?Math.max(stop,p-dist):Math.min(stop,p+dist);
+     if(trailed!==stop){stop=Math.round(trailed*100)/100;changed=true}
+   }
+   const slOn=pos.stopLossOn&&settings.stopLoss;
+   const tgOn=pos.targetOn&&settings.target;
+   const hitStop=slOn&&(long?p<=stop:p>=stop);
+   const hitTarget=tgOn&&(long?p>=pos.target:p<=pos.target);
+   if(hitStop||hitTarget){
+     const exitPrice=hitStop?stop:pos.target;
+     const pnl=(long?exitPrice-pos.entry:pos.entry-exitPrice)*pos.qty;
+     exits.push({...pos,exitPrice,pnl:Math.round(pnl),exitReason:hitStop?(pos.trailingOn&&stop!==pos.stop?'Trailing stop hit':'Stop loss hit'):'Target hit',exitDate:new Date().toISOString().slice(0,10)});
+     changed=true;
+   } else still.push(stop!==pos.stop?{...pos,stop}:pos);
+  }
+  if(changed){save(still,[...exits,...closed]);
+    if(exits.length)say(exits.map(e=>`${e.t} auto-exit: ${e.exitReason} ${money(e.pnl)}`).join(' · '));}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[signals,settings.stopLoss,settings.target]);
+ const openConfirm=s=>{if(halted)return;setConfirm({s,stopLoss:settings.stopLoss,target:settings.target,trailing:settings.trailing,risk:settings.risk})};
+ const execute=()=>{const{s,stopLoss,target,trailing,risk}=confirm;
+   const riskPerShare=s.riskPerShare||Math.abs(s.p-s.stop)||s.p*0.04;
+   const qty=Math.max(1,Math.floor(risk/riskPerShare));
+   const pos={id:Date.now(),t:s.t,direction:s.direction||'LONG',qty,entry:s.p,stop:s.stop,initialStop:s.stop,
+     target:s.target2??s.target,target1:s.target1,riskPerShare,riskDollars:Math.round(qty*riskPerShare),
+     stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,
+     date:new Date().toISOString().slice(0,10),simulated:true};
+   save([pos,...paper]);setConfirm(null);setTab('Paper');
+   say(`Executed ${pos.direction} ${pos.t} × ${qty} @ ${px(s.p)} — paper only`)};
+ const exitTrade=pos=>{const p=priceOf(pos.t)??pos.entry;const pnl=pnlOf(pos);
+   save(paper.filter(x=>x.id!==pos.id),[{...pos,exitPrice:p,pnl:Math.round(pnl),exitReason:'Manual exit',exitDate:new Date().toISOString().slice(0,10)},...closed]);
+   say(`Exited ${pos.t} ${money(pnl)}`)};
+ const closeAll=()=>{if(!paper.length)return;
+   const exits=paper.map(pos=>({...pos,exitPrice:priceOf(pos.t)??pos.entry,pnl:Math.round(pnlOf(pos)),exitReason:'Close all',exitDate:new Date().toISOString().slice(0,10)}));
+   save([], [...exits,...closed]);say(`Closed all ${exits.length} trades ${money(exits.reduce((a,e)=>a+e.pnl,0))}`)};
+ const patchPos=(pos,patch)=>save(paper.map(x=>x.id===pos.id?{...x,...patch}:x));
  const list=signals.filter(s=>(s.direction||'LONG')===dir&&(f==='All'||s.zone===f));
  const inZone=signals.filter(s=>s.zone==='IN ZONE'),approaching=signals.filter(s=>s.zone==='APPROACHING'),shorts=signals.filter(s=>s.zone==='SHORT WATCH');
  const analyse=s=>{setSel(s);setTab('Analyse')};
  const found=signals.find(s=>s.t===q.trim().toUpperCase())||sel||inZone[0]||signals[0];
  const pts=found?.closes?found.closes.map((c,i,arr)=>`${i/(arr.length-1)*300},${85-(c-Math.min(...arr))/(Math.max(...arr)-Math.min(...arr)||1)*75}`).join(' '):'0,70 60,55 120,62 180,38 240,45 300,30';
+ const cq=confirm?Math.max(1,Math.floor(confirm.risk/(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop)||confirm.s.p*0.04))):0;
  return <main>
- <header><div className="logo">R</div><b>Raanu Trading</b><span className="demo">{live?'LIVE SIGNALS':'DEMO DATA'}</span><button className="kill" onClick={()=>setHalted(!halted)}>{halted?'Resume':'Kill switch'}</button></header>
- <p className="muted">{meta}{halted?' · HALTED — no new paper orders':''}</p>
+ <header><div className="logo">R</div><b>Raanu Trading</b><span className="demo">{live?'LIVE SIGNALS':'DEMO DATA'}</span>
+ <button className="kill" onClick={()=>saveSettings({...settings,halted:!halted})}>{halted?'▶ Resume':'⛔ Kill switch'}</button></header>
+ <p className="muted">{meta}{halted?' · HALTED — no new trades':''}</p>
+ {toast&&<div className="toast">{toast}</div>}
  {tab==='Today'&&<section><p className="label">Paper equity (simulated)</p><h1>${Math.round(equity).toLocaleString()}</h1>
- <p className="up">{money(equity-100000)} total · {paper.length} open simulated positions · no real money</p>
+ <p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open · {money(realized)} closed · {paper.length} open · no real money</p>
  <p className="muted">{inZone.length} in buy zone · {approaching.length} approaching · {shorts.length} short watch</p>
- <h2>Buy zone now</h2>{inZone.length?inZone.slice(0,8).map(s=><Card key={s.t} s={s} onBuy={buy} onAnalyse={analyse} halted={halted}/>):<p className="muted">None in zone on latest close. Patience is a position.</p>}
- <h2>Approaching</h2>{approaching.slice(0,5).map(s=><Card key={s.t} s={s} onBuy={buy} onAnalyse={analyse} halted={halted}/>)}
- <h2>Short watch (paper only)</h2>{shorts.slice(0,5).map(s=><Card key={s.t} s={s} onBuy={buy} onAnalyse={analyse} halted={halted}/>)}</section>}
+ <h2>Buy zone now</h2>{inZone.length?inZone.slice(0,8).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>):<p className="muted">None in zone on latest close. Patience is a position.</p>}
+ <h2>Approaching</h2>{approaching.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}
+ <h2>Short watch (paper only)</h2>{shorts.slice(0,5).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
  {tab==='Signals'&&<section><h1 className="small">Nasdaq-100 signals</h1>
 <div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>{x} ({signals.filter(s=>(s.direction||'LONG')===x).length})</button>)}</div>
-{dir==='SHORT'&&<p className="muted">SHORT = display/paper only. Backtest: 720 trades, −$26,119 — do not auto-trade shorts.</p>}
+{dir==='SHORT'&&<p className="muted">SHORT = paper only. Backtest: 720 trades, −$26,119 — do not auto-trade shorts.</p>}
 <div className="pills">{['All','IN ZONE','APPROACHING','EXTENDED','SHORT WATCH'].map(x=><button key={x} className={f===x?'pill on':'pill'} onClick={()=>setF(x)}>{x}</button>)}</div>
- {list.slice(0,40).map(s=><Card key={s.t} s={s} onBuy={buy} onAnalyse={analyse} halted={halted}/>)}</section>}
+ {list.slice(0,40).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)}</section>}
  {tab==='Analyse'&&found&&<section><h1 className="small">Analyse</h1><input placeholder="Search ticker e.g. NVDA" value={q} onChange={e=>setQ(e.target.value)}/>
  <div className="card"><b className="tick">{found.t}</b> <span className={'badge '+found.cls}>{found.zone}</span><h1 className="mid">{found.verdict}</h1>
- <div className="chart"><div className="zoneband">Buy zone {found.entry} · price ${Number(found.p).toFixed(2)}</div><svg viewBox="0 0 300 90"><polyline points={pts} fill="none" stroke="#00C805" strokeWidth="3"/></svg></div>
+ <div className="chart"><div className="zoneband">Buy zone {found.entry} · price {px(found.p)}</div><svg viewBox="0 0 300 90"><polyline points={pts} fill="none" stroke="#00C805" strokeWidth="3"/></svg></div>
  <p className="why">{found.why}. {found.direction} · Entry {found.entry} · Stop {found.stop} · Target1 {found.target1} · Target2 {found.target2} · R {found.rr} · Invalidation: {found.invalidation}</p>
- <button className="buy" disabled={halted} onClick={()=>buy(found)}>{found.direction==='SHORT'?'Paper short':'Paper buy'}</button></div></section>}
+ <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>▶ Execute {found.direction||'LONG'}</button></div></section>}
  {tab==='Paper'&&<section><h1 className="small">Paper trading</h1><p className="label">Simulated equity</p><h1>${Math.round(equity).toLocaleString()}</h1>
- <p className="up">{money(equity-100000)} · simulated locally, no Alpaca keys connected, no real money</p>
- {paper.length?paper.map((pos,i)=>{const s=signals.find(x=>x.t===pos.t);const pnl=s?((pos.direction==='SHORT'?pos.entry-s.p:s.p-pos.entry)*pos.qty):0;
-   return <div className="listrow" key={i}><b>{pos.t}</b><span>{pos.direction||'Long'} {pos.qty} @ {pos.entry} · stop {pos.stop} · target {pos.target} · {pos.date}</span><span className={pnl>=0?'up':'down'}>{money(pnl)}</span>
-   <button className="ghost" onClick={()=>save(paper.filter((_,j)=>j!==i))}>Close</button></div>})
-  :<p className="muted">No simulated positions yet. Paper-buy an IN ZONE signal to start the track record.</p>}
- <div className="card"><b>Risk limits</b><p className="why">0.5% risk/trade ($500 on $100k) · max 8 positions · 1.5% max daily loss halt · sector cap 3 · kill switch above. Alpaca paper orders activate when paper keys are added in env — until then orders are simulated in this browser.</p></div></section>}
+ <p className={equity>=100000?'up':'down'}>{money(equity-100000)} total · {money(unrealized)} open P&amp;L · {money(realized)} closed P&amp;L</p>
+ <p className="muted">Simulated in this browser, no Alpaca keys connected, no real money. Prices = latest close, auto-checked hourly.</p>
+ <div className="card"><b>Global switches</b><p className="why">These apply to every open trade. Per-trade switches are on each position below.</p>
+  <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
+  <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
+  <Switch label="Trailing stop (new trades)" sub="Stop follows price up (long) / down (short)" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
+  <Switch label="Kill switch" sub="Stops all new trades" on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
+  {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
+ </div>
+ <h2>Open trades ({paper.length})</h2>
+ {paper.length?paper.map(pos=>{const p=priceOf(pos.t);const pnl=pnlOf(pos);
+   const pct=p?((pos.direction==='SHORT'?pos.entry-p:p-pos.entry)/pos.entry*100):0;
+   return <div className="poscard" key={pos.id}>
+   <div className="row"><b className="tick">{pos.t}</b><span className={'badge '+(pos.direction==='SHORT'?'r':'g')}>{pos.direction}</span>
+   <span className={'price '+(pnl>=0?'up':'down')}>{money(pnl)} ({pct>=0?'+':''}{pct.toFixed(1)}%)</span></div>
+   <p className="why">{pos.qty} shares @ {px(pos.entry)} · now {p?px(p):'—'} · opened {pos.date} · risk {money(-(pos.riskDollars||500)).replace('+','')}</p>
+   <div className="grid"><span>Stop loss<b>{px(pos.stop)}{pos.trailingOn?' (trailing)':''}</b></span><span>Target 1<b>{pos.target1?px(pos.target1):'—'}</b></span><span>Target 2<b>{px(pos.target)}</b></span><span>Value<b>${Math.round((p??pos.entry)*pos.qty).toLocaleString()}</b></span></div>
+   <Switch label="Stop loss" on={!!pos.stopLossOn} onChange={v=>patchPos(pos,{stopLossOn:v})}/>
+   <Switch label="Target exit" on={!!pos.targetOn} onChange={v=>patchPos(pos,{targetOn:v})}/>
+   <Switch label="Trailing stop" sub="Locks in profit as price moves your way" on={!!pos.trailingOn} onChange={v=>patchPos(pos,{trailingOn:v,stopLossOn:v?true:pos.stopLossOn})}/>
+   <button className="exit" onClick={()=>exitTrade(pos)}>■ Exit trade {money(pnl)}</button></div>})
+  :<p className="muted">No open trades. Tap ▶ Execute on any signal to start.</p>}
+ {closed.length>0&&<><h2>Closed trades</h2>{closed.slice(0,20).map((c,i)=><div className="listrow" key={i}><b>{c.t}</b><span>{c.direction} {c.qty} @ {px(c.entry)} → {px(c.exitPrice)} · {c.exitReason} · {c.exitDate}</span><span className={c.pnl>=0?'up':'down'}>{money(c.pnl)}</span></div>)}</>}
+ <div className="card"><b>Risk limits</b><p className="why">Default risk $500/trade (0.5% of $100k), choose $250/$500/$1,000 on the confirm sheet · max 8 positions advised · 1.5% max daily loss halt advised · kill switch above. Alpaca paper orders activate when paper keys are added — until then simulated here.</p></div></section>}
  {tab==='Proof'&&<section><h1 className="small">Proof — honest numbers</h1>
  <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades, 38.4% win, 3y walk-forward. Caveats: no costs/slippage, survivorship. Paper-trade before trusting.</p></div>
- <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades, 36.1% win, both halves negative. Display/paper only — do not auto-trade shorts.</p></div>
+ <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades, 36.1% win, both halves negative. Paper only — do not auto-trade shorts.</p></div>
  <p className="muted">No strategy has beaten SPY buy-and-hold yet. No daily-profit guarantee. Live paper track record builds from your simulated positions.</p></section>}
- <nav>{TABS.map(t=><button key={t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+ {confirm&&<div className="sheetwrap" onClick={()=>setConfirm(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
+  <div className="row"><b className="tick">{confirm.s.t}</b><span className={'badge '+(confirm.s.direction==='SHORT'?'r':'g')}>{confirm.s.direction}</span><span className="price">{px(confirm.s.p)}</span></div>
+  <p className="why">Confirm paper trade — simulated, no real money.</p>
+  <div className="grid">
+   <span>Entry<b>{px(confirm.s.p)}</b></span>
+   <span>Stop loss<b>{px(confirm.s.stop)}</b></span>
+   <span>Target 1<b>{px(confirm.s.target1??confirm.s.target)}</b></span>
+   <span>Target 2<b>{px(confirm.s.target2??confirm.s.target)}</b></span>
+   <span>Shares<b>{cq}</b></span>
+   <span>Risk if stop hits<b className="down">−${Math.round(cq*(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop))).toLocaleString()}</b></span>
+   <span>Profit at Target 2<b className="up">+${Math.round(cq*2*(confirm.s.riskPerShare||Math.abs(confirm.s.p-confirm.s.stop))).toLocaleString()}</b></span>
+   <span>Trade value<b>${Math.round(cq*confirm.s.p).toLocaleString()}</b></span>
+  </div>
+  <p className="label">Risk per trade</p>
+  <div className="pills">{[250,500,1000].map(r=><button key={r} className={confirm.risk===r?'pill on':'pill'} onClick={()=>setConfirm({...confirm,risk:r})}>${r}</button>)}</div>
+  <Switch label="Stop loss" sub={`Auto-exit at ${px(confirm.s.stop)}`} on={confirm.stopLoss} onChange={v=>setConfirm({...confirm,stopLoss:v})}/>
+  <Switch label="Target exit" sub={`Auto-exit at Target 2 ${px(confirm.s.target2??confirm.s.target)}`} on={confirm.target} onChange={v=>setConfirm({...confirm,target:v})}/>
+  <Switch label="Trailing stop" sub="Stop follows price to lock in profit" on={confirm.trailing} onChange={v=>setConfirm({...confirm,trailing:v,stopLoss:v?true:confirm.stopLoss})}/>
+  <button className={confirm.s.direction==='SHORT'?'execute short big':'execute big'} onClick={execute}>▶ Execute {confirm.s.direction} {confirm.s.t} × {cq}</button>
+  <button className="ghost big" onClick={()=>setConfirm(null)}>Cancel</button>
+ </div></div>}
+ <nav>{TABS.map(t=><button key={t} className={tab===t?'on':''} onClick={()=>setTab(t)}>{t}{t==='Paper'&&paper.length?` (${paper.length})`:''}</button>)}</nav>
  </main>}
