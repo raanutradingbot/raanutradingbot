@@ -1,6 +1,16 @@
 *{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:system-ui,-apple-system,sans-serif}main{max-width:720px;margin:0 auto;padding:20px 18px 110px}
-header{display:flex;align-items:center;gap:10px}.logo{background:#00C805;color:#000;font-weight:900;border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
-.demo{color:#ffb020;font-size:11px;border:1px solid #ffb020;border-radius:99px;padding:3px 8px}.kill{margin-left:auto;background:none;color:#FF5000;border:1px solid #FF5000;border-radius:99px;padding:8px 12px}
+header{display:flex;align-items:center;gap:10px}.logo{width:40px;height:40px;border-radius:50%;object-fit:cover;flex:none;display:block}
+.demo{color:#ffb020;font-size:11px;border:1px solid #ffb020;border-radius:99px;padding:3px 8px;white-space:nowrap}
+.killpill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;background:#111;color:#fff;border:1px solid #2a2a2a;border-radius:99px;padding:6px 8px 6px 12px;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;flex:none;transition:background .15s,border-color .15s}
+.killpill:active{transform:scale(.97)}
+.killdot{width:8px;height:8px;border-radius:50%;background:#00C805;flex:none}
+.killtrack{width:34px;height:20px;border-radius:99px;background:#00C805;position:relative;flex:none;transition:background .15s}
+.killknob{position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.killpill.halted{background:rgba(255,80,0,.14);border-color:#FF5000;color:#FF5000}
+.killpill.halted .killdot{background:#FF5000}
+.killpill.halted .killtrack{background:#FF5000}
+.killpill.halted .killknob{left:2px}
+@media(max-width:420px){.demo{display:none}.killlabel{font-size:12px}}
 h1{font-size:54px;margin:4px 0;letter-spacing:-1px}h1.small{font-size:34px}h1.mid{font-size:40px}h2{margin:28px 0 10px}.label{color:#888;margin:28px 0 0}.muted{color:#888}.up{color:#00C805}.down{color:#FF5000}
 .card{border-top:1px solid #222;padding:18px 0}.row{display:flex;align-items:center;gap:10px}.tick{font-size:24px}.price{margin-left:auto;font-size:20px;font-variant-numeric:tabular-nums}
 .badge{font-size:11px;font-weight:800;border-radius:99px;padding:4px 9px}.badge.g{background:#00C805;color:#000}.badge.a{background:#ffb020;color:#000}.badge.x{background:#333;color:#ccc}.badge.r{border:1px solid #FF5000;color:#FF5000}
@@ -19,7 +29,7 @@ nav button{background:none;border:0;color:#777;font-size:14px;padding:8px}nav bu
 .switchrow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-top:1px solid #1c1c1c;color:#fff;padding:14px 0;text-align:left}
 .switchrow span:first-child{flex:1}.switchrow small{display:block;color:#888;margin-top:2px}
 .switch{width:52px;height:30px;border-radius:99px;background:#333;position:relative;flex:none;transition:background .15s}
-.switch.on{background:#00C805}.knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.switch.on{background:#00C805}.switch.on.danger{background:#FF5000}.knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
 .switch.on .knob{left:25px}
 .poscard{border:1px solid #222;border-radius:18px;padding:16px;margin:12px 0;background:#0a0a0a}
 .sheetwrap{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;display:flex;align-items:flex-end;justify-content:center}
