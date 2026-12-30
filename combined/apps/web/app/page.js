@@ -125,6 +125,84 @@ function AlpacaPositions({positions,meta2,quotes,dayPnl,onToggleProtection,onExi
   </div>})}</div>
  :<p className="muted posempty">No Alpaca positions yet. Tap ▶ Execute on any signal — it goes to Alpaca paper.</p>)}
  </div>}
+
+// "What I bought" — always visible in Depot, even when empty. Plain depot style:
+// symbol, shares, buy price, now price, value, P&L. Tap a row for switches/Exit.
+function BoughtRow({symbol,side,qty,buy,now,value,pnl,pct,children}){
+ const[open,setOpen]=useState(false);
+ return <div className="boughtrow">
+  <button type="button" className="boughtline" aria-expanded={open} onClick={()=>setOpen(!open)}>
+   <span className="boughtmain"><b>{symbol}</b><small className={side==='SHORT'?'down':'up'}>{side}</small></span>
+   <span className="boughtpnl"><b className={pnl>=0?'up':'down'}>{money(pnl)}</b><small className={pnl>=0?'up':'down'}>{pct>=0?'+':''}{Number(pct).toFixed(1)}%</small></span>
+  </button>
+  <div className="boughtgrid">
+   <span>Shares<b>{qty}</b></span>
+   <span>Bought at<b>{px(buy)}</b></span>
+   <span>Now<b>{px(now)}</b></span>
+   <span>Value<b>${Math.round(Math.abs(value)).toLocaleString()}</b></span>
+  </div>
+  {open&&children}
+ </div>}
+function MyOpenTrades({alpPositions,meta2,quotes,paper,priceOf,pnlOf,onToggleProtection,onExitAlpaca,onTrailing,onPatch,onExitSim}){
+ const count=alpPositions.length+paper.length;
+ const total=alpPositions.reduce((a,x)=>a+(x.unrealizedPnl||0),0)+paper.reduce((a,x)=>a+pnlOf(x),0);
+ return <section className="boughtwrap">
+  <div className="boughthead"><h2>My open trades</h2><span className="countpill">{count} bought</span>
+   {count>0&&<span className={'daypnl '+(total>=0?'up':'down')}>{money(total)}</span>}</div>
+  <p className="muted boughtsub">What I bought — tap a trade for stop / target / Exit.</p>
+  {count===0
+   ?<div className="boughtempty"><b>You have bought nothing yet.</b><p className="muted">0 open trades. When you tap Execute on a signal, what you bought will show here: shares, buy price, now price, value and profit/loss.</p></div>
+   :<div className="boughtlist">
+    {alpPositions.map(pos=>{const m=meta2[pos.symbol]||{};const now=quotes[pos.symbol]?.price??pos.current;const qty=Math.abs(pos.qty);
+      const value=now!=null?now*qty:Math.abs(pos.marketValue);
+      return <BoughtRow key={'a'+pos.symbol} symbol={pos.symbol} side={pos.side==='short'?'SHORT':'LONG'}
+        qty={qty} buy={pos.avgEntry} now={now??pos.current} value={value} pnl={pos.unrealizedPnl} pct={pos.unrealizedPct}>
+       <div className="posdetail">
+        <div className="grid compactgrid"><span>Stop<b>{m.stop?px(m.stop):'—'}</b></span><span>Target 1<b>{m.target1?px(m.target1):'—'}</b></span><span>Target 2<b>{m.target?px(m.target):'—'}</b></span><span>Value<b>${Math.round(Math.abs(value)).toLocaleString()}</b></span></div>
+        <div className="switchtrio">
+         <MiniSwitch label="Stop loss" on={!!m.stopLossOn} onChange={v=>onToggleProtection(pos,'stop',v)}/>
+         <MiniSwitch label="Target" on={!!m.targetOn} onChange={v=>onToggleProtection(pos,'target',v)}/>
+         <MiniSwitch label="Trailing" on={m.trailingOn!==false} onChange={v=>onTrailing(pos,m,v)}/>
+        </div>
+        <div className="posactions"><span className="posmeta">Alpaca paper{quotes[pos.symbol]?.price?' · live price':''}</span>
+         <button className="exit small" onClick={()=>onExitAlpaca(pos)}>■ Exit {money(pos.unrealizedPnl)}</button></div>
+       </div>
+      </BoughtRow>})}
+    {paper.map(pos=>{const now=priceOf(pos.t)??pos.entry;const pnl=pnlOf(pos);
+      const pct=(pos.direction==='SHORT'?pos.entry-now:now-pos.entry)/pos.entry*100;
+      return <BoughtRow key={'s'+pos.id} symbol={pos.t} side={pos.direction}
+        qty={pos.qty} buy={pos.entry} now={now} value={now*pos.qty} pnl={pnl} pct={pct}>
+       <div className="posdetail">
+        <div className="grid compactgrid"><span>Stop<b>{px(pos.stop)}{pos.trailingOn?' ↥':''}</b></span><span>Target 1<b>{pos.target1?px(pos.target1):'—'}</b></span><span>Target 2<b>{px(pos.target)}</b></span><span>Value<b>${Math.round(now*pos.qty).toLocaleString()}</b></span></div>
+        <div className="switchtrio">
+         <MiniSwitch label="Stop loss" on={!!pos.stopLossOn} onChange={v=>onPatch(pos,{stopLossOn:v})}/>
+         <MiniSwitch label="Target" on={!!pos.targetOn} onChange={v=>onPatch(pos,{targetOn:v})}/>
+         <MiniSwitch label="Trailing" on={!!pos.trailingOn} onChange={v=>onPatch(pos,{trailingOn:v,stopLossOn:v?true:pos.stopLossOn})}/>
+        </div>
+        <div className="posactions"><span className="posmeta">Simulated · bought {pos.date}</span>
+         <button className="exit small" onClick={()=>onExitSim(pos)}>■ Exit {money(pnl)}</button></div>
+       </div>
+      </BoughtRow>})}
+   </div>}
+ </section>}
+function RecentBuys({orders,paper,closed}){
+ const fills=(orders||[]).filter(o=>o.side==='buy'&&(o.filledQty>0)&&o.filledAvg)
+   .slice().sort((a,b)=>String(b.filledAt||b.submittedAt).localeCompare(String(a.filledAt||a.submittedAt))).slice(0,8);
+ const simBuys=[...paper.map(x=>({symbol:x.t,qty:x.qty,price:x.entry,when:x.date,sim:true})),
+   ...closed.map(x=>({symbol:x.t,qty:x.qty,price:x.entry,when:x.date,sim:true}))].slice(0,8);
+ const rows=fills.length?fills.map(o=>({symbol:o.symbol,qty:o.filledQty,price:o.filledAvg,when:o.filledAt||o.submittedAt}))
+   :simBuys;
+ return <section className="boughtwrap">
+  <div className="boughthead"><h2>Recent buys</h2><span className="countpill">{rows.length}</span></div>
+  {rows.length
+   ?<div className="boughtlist">{rows.map((r,i)=><div className="recentrow" key={i}>
+      <span className="boughtmain"><b>{r.symbol}</b><small className="up">BOUGHT{r.sim?' · simulated':''}</small></span>
+      <span className="recentmid">{r.qty} shares @ {px(r.price)}<small>{r.when?fmtDay(dateKey(r.when))+(String(r.when).includes('T')?' · '+fmtTime(r.when):''):''}</small></span>
+      <b className="recentval">${Math.round(r.qty*r.price).toLocaleString()}</b>
+     </div>)}</div>
+   :<p className="muted boughtempty">No buys yet. Your recent buys will show here.</p>}
+ </section>}
+
 function SimTrade({pos,p,pnl,onPatch,onExit}){
  const[expanded,setExpanded]=useState(false);
  const pct=p?((pos.direction==='SHORT'?pos.entry-p:p-pos.entry)/pos.entry*100):0;
@@ -349,12 +427,17 @@ export default function Page(){
  <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>Execute {found.direction||'LONG'}</button></div></section>}
  {tab==='Depot'&&<section>
  {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
+ <MyOpenTrades alpPositions={alpPositions} meta2={meta2} quotes={quotes} paper={paper} priceOf={priceOf} pnlOf={pnlOf}
+   onToggleProtection={toggleProtection} onExitAlpaca={exitAlpaca}
+   onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}
+   onPatch={patchPos} onExitSim={exitTrade}/>
+ <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed}/>
  {!alpacaOn&&<> <h2>Ready to trade</h2>
  {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)
   :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
  <button className="ghost big" onClick={()=>setTab('Signals')}>See all signals</button>
 </>}
- {alpacaOn&&<><AlpacaPositions positions={alpPositions} meta2={meta2} quotes={quotes} dayPnl={alp.account.dayPnl} onToggleProtection={toggleProtection} onExit={exitAlpaca} onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}/>
+ {alpacaOn&&<>
  <h2>Ready to trade</h2>
  {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} halted={halted}/>)
   :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
@@ -371,12 +454,6 @@ export default function Page(){
   <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
   {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
  </details>
- {paper.length>0&&<h2>Simulated trades ({paper.length})</h2>}
- {paper.length?<>
- {<GroupedByMonthDate groups={groupByDate(paper,pos=>pos.date,pos=>pnlOf(pos))} noun="trade" pnlLabel="Open P&L for trades opened this date" prefix="sim" renderItems={g=><>
- {g.items.map(pos=><SimTrade key={pos.id} pos={pos} p={priceOf(pos.t)} pnl={pnlOf(pos)} onPatch={patchPos} onExit={exitTrade}/>)}
- </>}/>}</>
-  :(!alpacaOn?<p className="muted">No open trades.</p>:null)}
  {closed.length>0&&<><h2>Closed trades</h2>
  {<GroupedByMonthDate groups={groupByDate(closed,c=>c.exitDate||c.date,c=>c.pnl)} noun="trade" pnlLabel="Realised P&L closed this date" prefix="closed" renderItems={g=><>
   {g.items.map((c,i)=><div className="listrow" key={g.key+'-'+i}><b>{c.t}</b><span>{c.direction} {c.qty} @ {px(c.entry)} → {px(c.exitPrice)} · {c.exitReason}</span><span className={c.pnl>=0?'up':'down'}>{money(c.pnl)}</span></div>)}

@@ -117,3 +117,32 @@ nav button{font-size:15px;padding:10px 6px}
 .watchrow .details{flex-basis:100%}
 .posvalue{font-weight:700;font-size:14px;white-space:nowrap}
 @media(max-width:560px){.posmeta{display:block}.watchmid small{display:none}}
+
+/* What I bought — clear depot list, always visible */
+.boughtwrap{margin:26px 0 6px}
+.boughthead{display:flex;align-items:center;gap:10px}
+.boughthead h2{margin:0;flex:1}
+.boughtsub{margin:4px 0 10px;font-size:14px}
+.boughtempty{border:1px dashed #333;border-radius:16px;padding:16px;background:#0a0a0a}
+.boughtempty b{font-size:17px}
+.boughtempty p{margin:6px 0 0;line-height:1.45}
+.boughtlist{border:1px solid #222;border-radius:16px;background:#0a0a0a;overflow:hidden}
+.boughtrow{border-top:1px solid #1c1c1c;padding:12px 14px}
+.boughtrow:first-child{border-top:0}
+.boughtline{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:#fff;text-align:left;padding:0}
+.boughtmain{flex:1;min-width:0}
+.boughtmain b{font-size:19px;display:block;line-height:1.15}
+.boughtmain small{font-size:11px;font-weight:800;letter-spacing:.4px}
+.boughtpnl{text-align:right}
+.boughtpnl b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.boughtpnl small{font-size:12px;font-weight:700}
+.boughtgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.boughtgrid span{color:#888;font-size:11px}
+.boughtgrid b{display:block;color:#fff;font-size:15px;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.boughtrow .posdetail{padding:10px 0 2px}
+.recentrow{display:flex;align-items:center;gap:12px;border-top:1px solid #1c1c1c;padding:12px 14px}
+.recentrow:first-child{border-top:0}
+.recentmid{flex:1;color:#ccc;font-size:14px;text-align:right}
+.recentmid small{display:block;color:#888;font-size:12px;margin-top:2px}
+.recentval{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:420px){.boughtgrid b{font-size:13px}.boughtmain b{font-size:17px}}
