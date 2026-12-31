@@ -226,24 +226,38 @@ function MyOpenTrades({alpPositions,meta2,quotes,paper,priceOf,pnlOf,onTogglePro
       </KiteRow>})}
    </div>}
  </section>}
-function RecentBuys({orders,paper,closed}){
+function RecentBuys({orders,paper,closed,quotes,priceOf}){
  const fills=(orders||[]).filter(o=>o.side==='buy'&&(o.filledQty>0)&&o.filledAvg)
    .slice().sort((a,b)=>String(b.filledAt||b.submittedAt).localeCompare(String(a.filledAt||a.submittedAt))).slice(0,8);
  const simBuys=[...paper.map(x=>({symbol:x.t,qty:x.qty,price:x.entry,when:x.date,sim:true})),
    ...closed.map(x=>({symbol:x.t,qty:x.qty,price:x.entry,when:x.date,sim:true}))].slice(0,8);
  const rows=fills.length?fills.map(o=>({symbol:o.symbol,qty:o.filledQty,price:o.filledAvg,when:o.filledAt||o.submittedAt}))
    :simBuys;
+ const[liveQ,setLiveQ]=useState({});
+ const symKey=[...new Set(rows.map(r=>r.symbol))].join(',');
+ useEffect(()=>{if(!symKey)return;let stop=false;
+  const load=()=>fetch('/api/alpaca/quotes?symbols='+symKey).then(r=>r.json())
+    .then(d=>{if(!stop&&d.quotes)setLiveQ(prev=>({...prev,...d.quotes}))}).catch(()=>{});
+  load();const id=setInterval(load,15000);return()=>{stop=true;clearInterval(id)}},[symKey]);
  return <section className="boughtwrap">
   <div className="boughthead"><h2>Recent buys</h2><span className="countpill">{rows.length}</span></div>
+  <p className="muted boughtsub">Buy price → current price, profit/loss live.</p>
   {rows.length
-   ?<div className="boughtlist">{rows.map((r,i)=><div className="recentrow" key={i}>
-      <span className="boughtmain"><b>{r.symbol}</b><small className="up">BOUGHT{r.sim?' · simulated':''}</small></span>
-      <span className="recentmid">{r.qty} shares @ {px(r.price)}<small>{r.when?fmtDay(dateKey(r.when))+(String(r.when).includes('T')?' · '+fmtTime(r.when):''):''}</small></span>
-      <b className="recentval">${Math.round(r.qty*r.price).toLocaleString()}</b>
-     </div>)}</div>
+   ?<div className="kitelist">{rows.map((r,i)=>{
+      const now=liveQ[r.symbol]?.price??quotes?.[r.symbol]?.price??(priceOf?priceOf(r.symbol):null)??r.price;
+      const pnl=(now-r.price)*r.qty, pct=r.price?(now-r.price)/r.price*100:0;
+      return <div className="kiterow" key={i}>
+       <div className="kitetop"><span>Qty. {r.qty} &nbsp;•&nbsp; Bought @ {Number(r.price).toFixed(2)}</span>
+        <span className={pct>=0?'up':'down'}>{pct>=0?'+':''}{pct.toFixed(2)}%</span></div>
+       <div className="kitemid"><b>{r.symbol}</b>
+        <b className={pnl>=0?'up':'down'}>{pnl>=0?'+':'−'}{usd2(Math.abs(pnl))}</b></div>
+       <div className="kitebot"><span>Invested {usd2(r.qty*r.price)}{r.sim?' · simulated':''}</span>
+        <span>Now {Number(now).toFixed(2)} · Value {usd2(now*r.qty)}</span></div>
+       <div className="kitebot"><span>{r.when?fmtDay(dateKey(r.when))+(String(r.when).includes('T')?' · '+fmtTime(r.when):''):''}</span>
+        <span className="muted">{liveQ[r.symbol]?'live quote':'latest price'}</span></div>
+      </div>})}</div>
    :<p className="muted boughtempty">No buys yet. Your recent buys will show here.</p>}
  </section>}
-
 function SimTrade({pos,p,pnl,onPatch,onExit}){
  const[expanded,setExpanded]=useState(false);
  const pct=p?((pos.direction==='SHORT'?pos.entry-p:p-pos.entry)/pos.entry*100):0;
@@ -498,7 +512,7 @@ export default function Page(){
  <p className="muted boughtsub">Short / sell setups — paper only. To sell a holding, tap it above and press Exit.</p>
  {sellSignals.length?sellSignals.map(s=><Card key={'s'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
   :<p className="muted">No sell signal now.</p>}
- <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed}/>
+ <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed} quotes={quotes} priceOf={priceOf}/>
  </>}
  {!alpacaOn&&<> <h2>Ready to trade</h2>
  {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
