@@ -452,7 +452,7 @@ export default function Page(){
    const exits=paper.map(pos=>({...pos,exitPrice:priceOf(pos.t)??pos.entry,pnl:Math.round(pnlOf(pos)),exitReason:'Close all',exitDate:new Date().toISOString().slice(0,10)}));
    save([], [...exits,...closed]);say(`Closed all ${exits.length} trades ${money(exits.reduce((a,e)=>a+e.pnl,0))}`)};
  const patchPos=(pos,patch)=>save(paper.map(x=>x.id===pos.id?{...x,...patch}:x));
- const list=signals.filter(s=>(s.direction||'LONG')===dir&&(f==='All'||(f==='EXECUTE READY'?s.executeReady:s.zone===f)));
+ const list=signals.filter(s=>(s.direction||'LONG')===dir&&s.executeReady); // Watchlist: confident signals only, never the full list
  const pendingOrders=(alpacaOn?(alp.orders||[]):[]).filter(o=>['accepted','held','new','pending_new','partially_filled'].includes(o.status)&&!(o.filledQty>0));
  const ready=signals.filter(s=>s.executeReady);
  const buySignals=signals.filter(s=>(s.direction||'LONG')==='LONG'&&(s.executeReady||s.zone==='IN ZONE'))
@@ -481,10 +481,10 @@ export default function Page(){
   :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
  </section>}
  {tab==='Watchlist'&&<section><h1 className="small">Watchlist</h1>
-<div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>{x} ({signals.filter(s=>(s.direction||'LONG')===x).length})</button>)}</div>
-{dir==='SHORT'&&<p className="muted">Paper only.</p>}
-<div className="pills">{['All','EXECUTE READY','IN ZONE','APPROACHING','EXTENDED','SHORT WATCH'].map(x=><button key={x} className={f===x?'pill on':'pill'} onClick={()=>setF(x)}>{x}</button>)}</div>
- {list.slice(0,40).map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)}</section>}
+<div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>Confident {x} ({signals.filter(s=>(s.direction||'LONG')===x&&s.executeReady).length})</button>)}</div>
+<p className="muted">Only real, confident signals. No full list.{dir==='SHORT'?' Paper only.':''}</p>
+ {list.length?list.map(s=><Card key={s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
+  :<p className="muted boughtempty"><b>No confident {dir} signal now.</b><br/>When a real movement signal is ready, it will show here and on Telegram.</p>}</section>}
  {tab==='Analyse'&&found&&<section><button className="ghost" onClick={()=>setTab('Watchlist')}>← Watchlist</button><h1 className="small">Analyse</h1><input placeholder="Search ticker e.g. NVDA" value={q} onChange={e=>setQ(e.target.value)}/>
  <div className="card"><b className="tick">{found.t}</b> <span className={'badge '+found.cls}>{found.zone}</span><h1 className="mid">{found.verdict}</h1>
  <div className="chart"><div className="zoneband">Buy zone {found.entry} · price {px(found.p)}</div><svg viewBox="0 0 300 90"><polyline points={pts} fill="none" stroke="#00C805" strokeWidth="3"/></svg></div>
