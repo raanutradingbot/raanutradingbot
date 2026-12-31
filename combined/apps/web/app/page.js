@@ -531,8 +531,11 @@ export default function Page(){
 
  {!alpacaOn&&!closed.length&&<p className="muted">No orders yet.</p>}</section>}
  {tab==='Proof'&&<section><h1 className="small">Proof</h1>
- <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades · 38% win · 3 years. Before costs.</p></div>
- <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades · 36% win. Paper only.</p></div>
+ <div className="card"><b>🏆 Winner: Momentum + RSI 50–65</b><h1 className="mid up">+30.9% / 2 years</h1><p className="why">409 trades · 42.5% win · profit factor 1.23 · Sharpe 0.83 · max drawdown −18.4%. Train +9.3%, test (out-of-sample) +19.2%. With costs/slippage, next-open entry, stop 1.5×ATR, target 2R. QQQ +29.9% same period — edge is small, not magic.</p></div>
+ <div className="card"><b>Breakout + Momentum</b><h1 className="mid up">+31.5%</h1><p className="why">383 trades · 42.6% win · PF 1.22 · Sharpe 0.96. Train +14.9%, test +7.5%.</p></div>
+ <div className="card"><b>Buy-zone pullback (old)</b><h1 className="mid down">−6.6%</h1><p className="why">485 trades · 37.9% win · PF 0.97 after costs. Demoted to watch only.</p></div>
+ <div className="card"><b>Shorts</b><h1 className="mid down">−25% to −28%</h1><p className="why">Breakdown/rally shorts lost both years, ~33% win. Paper watch only, never execute-ready.</p></div>
+ <div className="card"><b>80% win rate?</b><p className="why">Smaller 0.5R targets raised win rate to ~66% but lost money (PF 0.74–0.90). We optimise expectancy/profit factor, not win %. No guarantee.</p></div>
  <div className="card"><b>January test starts</b><h1 className="mid">$96,602</h1><p className="why">Start: 30 Dec 2026. January test vs this baseline. No real money until reviewed.</p></div>
  <p className="muted">No daily-profit guarantee.</p></section>}
  {whySig&&<div className="sheetwrap" onClick={()=>setWhySig(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
@@ -540,7 +543,7 @@ export default function Page(){
   <h2 className="whytitle">Why this {whySig.direction==='SHORT'?'sell':'buy'} signal?</h2>
   <p className="why"><b className="white">Strategy:</b> {whySig.direction==='SHORT'
     ?'Short watch — rally into a falling EMA20 in a confirmed downtrend. Shorts lost in backtest, so paper only.'
-    :'Buy zone — pullback to a rising EMA20 in a confirmed uptrend (price above rising EMA50 and EMA200), RSI not overheated.'}</p>
+    :(whySig.strategy||'Momentum winner — 20-day return above 10%, RSI 50–65, confirmed uptrend. Best walk-forward strategy in 2-year test.')}</p>
   <p className="why"><b className="white">Today:</b> {whySig.zone}{whySig.confidence!=null?` · confidence ${whySig.confidence}`:''} · {whySig.verdict}. {whySig.why}</p>
   <div className="grid simplegrid"><span>Entry<b>{whySig.entry}</b></span><span>Stop loss<b>{px(whySig.stop)}</b></span><span>Target<b>{px(whySig.target2??whySig.target)}</b></span></div>
   {whySig.targetReason&&<p className="why"><b className="white">Target from history:</b> {whySig.targetReason}</p>}
