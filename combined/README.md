@@ -15,3 +15,9 @@ Evidence: buy-zone longs +$20,203/479 trades walk-forward (caveats); shorts -$26
 - 2026-12-30: exited all Alpaca paper positions (19 closed incl. TXN), 0 positions, equity/cash $96,601.98, lifetime booked P&L -$3,398.02 vs $100,000 original.
 - January picks tracked from $96,602 baseline: equity change, booked+open P&L, win rate, avg R, max drawdown, vs SPY.
 - Weekly profitability review Fridays after US close; improve filters/targets/trailing from evidence, no overfitting. Confident execute-ready LONG/SHORT only, Telegram short alerts, stop+trailing default ON, shorts paper-only.
+
+## Continuous strategy learning
+- Weekly walk-forward re-backtest (Vercel Cron Sat 10:00 UTC → `/api/learning`): winner, breakout+momentum, FULL composite (momentum/breakout+RSI+RS vs QQQ+volume+VIX regime+QQQ trend+earnings-spike avoidance), composite+RS, buy-zone, short breakdown. Train 1y / test 1y out-of-sample, costs, next-open entry.
+- Promotion only on out-of-sample evidence (test return + PF beat winner, DD not >5pp worse, ≥30 trades, train positive). Parameters never auto-tuned; stability reported.
+- 2026-12-31: FULL composite train +16.8% → test −1.7% (overfit), NOT promoted. Winner Momentum+RSI50–65 test +19.2%, PF 1.25 stays execute-ready.
+- Paper outcomes tracked since 2026-12-30 baseline $96,601.98 in Proof.
