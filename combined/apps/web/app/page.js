@@ -301,7 +301,7 @@ export default function Page(){
  const[sel,setSel]=useState(null);const[q,setQ]=useState('');
  const[confirm,setConfirm]=useState(null);const[whySig,setWhySig]=useState(null); // {s, stopLoss,target,trailing,risk}
  const[toast,setToast]=useState('');
- const[alp,setAlp]=useState(null); // {connected,account,positions,orders,reason}
+ const[alp,setAlp]=useState(null);const[learn,setLearn]=useState(null); // {connected,account,positions,orders,reason}
  const[quotes,setQuotes]=useState({}); // live IEX latest trade by symbol
  const[meta2,setMeta2]=useState({}); // local stop/target meta for Alpaca positions
  const alpacaOn=!!alp?.connected;
@@ -318,6 +318,7 @@ export default function Page(){
      if(syms.length)fetch('/api/alpaca/quotes?symbols='+syms.join(',')).then(r=>r.json()).then(q=>{if(q.quotes)setQuotes(prev=>({...prev,...q.quotes}))}).catch(()=>{});
    }
  }).catch(()=>setAlp({connected:false,reason:'Alpaca check failed'}));
+ useEffect(()=>{if(tab==='Proof'&&!learn)fetch('/api/learning').then(r=>r.json()).then(d=>{if(d.live)setLearn(d)}).catch(()=>{})},[tab]);
  useEffect(()=>{loadSignals();loadAlpaca();const loadIdx=()=>fetch('/api/indices').then(r=>r.json()).then(d=>setIndices(d.indices||[])).catch(()=>{});loadIdx();const id3=setInterval(loadIdx,60000);const id=setInterval(loadSignals,60000);const id2=setInterval(loadAlpaca,15000);
   try{let pp=JSON.parse(localStorage.getItem('raanu-paper')||'[]');
       setClosed(JSON.parse(localStorage.getItem('raanu-closed')||'[]'));
@@ -548,16 +549,34 @@ export default function Page(){
 
  {!alpacaOn&&!closed.length&&<p className="muted">No orders yet.</p>}</section>}
  {tab==='Proof'&&<section><h1 className="small">Proof</h1>
- <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades · 38% win · 3 years. Before costs.</p></div>
- <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades · 36% win. Paper only.</p></div>
+ <div className="card"><b>🧠 Continuous learning — weekly re-test</b>
+ {learn?<>
+  <p className="why">Last run {learn.asOf} · {learn.tickers} Nasdaq-100 stocks · {learn.period.start} → {learn.period.end} (train 1y / test 1y out-of-sample) · QQQ buy-hold {learn.qqqBuyHoldPct>0?'+':''}{learn.qqqBuyHoldPct}%</p>
+  <p className="why"><b className="white">Market regime:</b> VIX {learn.regime.vix} ({learn.regime.vixState}) · QQQ {learn.regime.qqqAboveEma200?'above':'below'} EMA200</p>
+  <p className="why"><b className="white">Verdict:</b> {learn.promotion.note}</p>
+ </>:<p className="why">Loading weekly scoreboard…</p>}
+ </div>
+ {learn&&<div className="card"><b>Strategy scoreboard (out-of-sample test year)</b>
+  {learn.scoreboard.map(x=><div className="listrow" key={x.id}><b>{x.id==='winner'?'🏆 ':''}{x.name}</b>
+   <span>test {x.test.returnPct>0?'+':''}{x.test.returnPct}% · PF {x.test.profitFactor} · {x.test.winPct}% win · {x.test.trades} trades · DD {x.test.maxDdPct}%</span>
+   <span className={x.test.returnPct>=0?'up':'down'}>{x.test.returnPct>0?'+':''}{x.test.returnPct}%</span></div>)}
+  <p className="why">{learn.rules}</p>
+  <p className="why"><b className="white">Parameter stability:</b> {learn.stabilityVerdict}</p>
+ </div>}
+ {learn?.paper?.connected&&<div className="card"><b>Paper outcomes since {learn.paper.baseline.date}</b>
+  <h1 className={'mid '+(learn.paper.equityChange>=0?'up':'down')}>{money(learn.paper.equityChange)} ({learn.paper.equityChangePct}%)</h1>
+  <p className="why">Equity ${Math.round(learn.paper.equity).toLocaleString()} vs baseline $96,602 · {learn.paper.closedSinceBaseline} closed trades{learn.paper.winPct!=null?` · ${learn.paper.winPct}% win · avg ${learn.paper.avgR}R`:''} · {learn.paper.openPositions} open. {learn.paper.note}</p></div>}
+ <div className="card"><b>🏆 Winner: Momentum + RSI 50–65</b><h1 className="mid up">+30.9% / 2 years</h1><p className="why">409 trades · 42.5% win · profit factor 1.23 · Sharpe 0.83 · max drawdown −18.4%. Train +9.3%, test (out-of-sample) +19.2%. With costs/slippage, next-open entry, stop 1.5×ATR, target 2R. QQQ +29.9% same period — edge is small, not magic.</p></div>
+ <div className="card"><b>Composite challenger</b><p className="why">Momentum/breakout + RSI + relative strength vs QQQ + volume + VIX regime + QQQ trend + earnings-spike avoidance: train +16.8% but test −1.7% — overfit, NOT promoted. Winner stays. Weekly learning re-tests it; promotion only on out-of-sample evidence.</p></div>
+ <div className="card"><b>80% win rate?</b><p className="why">Smaller 0.5R targets raised win rate to ~66% but lost money (PF 0.74–0.90). We optimise expectancy/profit factor, not win %. No guarantee.</p></div>
  <div className="card"><b>January test starts</b><h1 className="mid">$96,602</h1><p className="why">Start: 30 Dec 2026. January test vs this baseline. No real money until reviewed.</p></div>
- <p className="muted">No daily-profit guarantee.</p></section>}
+ <p className="muted">No daily-profit guarantee. Learning runs weekly (Sat 10:00 UTC).</p></section>}
  {whySig&&<div className="sheetwrap" onClick={()=>setWhySig(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
   <div className="row"><b className="tick">{whySig.t}</b><span className={'badge '+(whySig.direction==='SHORT'?'r':'g')}>{whySig.direction||'LONG'}</span><span className="price">{px(whySig.p)}</span></div>
   <h2 className="whytitle">Why this {whySig.direction==='SHORT'?'sell':'buy'} signal?</h2>
   <p className="why"><b className="white">Strategy:</b> {whySig.direction==='SHORT'
     ?'Short watch — rally into a falling EMA20 in a confirmed downtrend. Shorts lost in backtest, so paper only.'
-    :'Buy zone — pullback to a rising EMA20 in a confirmed uptrend (price above rising EMA50 and EMA200), RSI not overheated.'}</p>
+    :(whySig.strategy||'Momentum winner — 20-day return above 10%, RSI 50–65, confirmed uptrend. Best walk-forward strategy in 2-year test.')}</p>
   <p className="why"><b className="white">Today:</b> {whySig.zone}{whySig.confidence!=null?` · confidence ${whySig.confidence}`:''} · {whySig.verdict}. {whySig.why}</p>
   <div className="grid simplegrid"><span>Entry<b>{whySig.entry}</b></span><span>Stop loss<b>{px(whySig.stop)}</b></span><span>Target<b>{px(whySig.target2??whySig.target)}</b></span></div>
   {whySig.targetReason&&<p className="why"><b className="white">Target from history:</b> {whySig.targetReason}</p>}
