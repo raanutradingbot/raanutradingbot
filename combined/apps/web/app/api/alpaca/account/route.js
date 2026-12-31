@@ -106,6 +106,8 @@ export async function GET() {
         avgEntry: num(p.avg_entry_price), current: num(p.current_price),
         marketValue: num(p.market_value), unrealizedPnl: num(p.unrealized_pl),
         unrealizedPct: num(p.unrealized_plpc) * 100,
+        changeToday: p.change_today != null ? num(p.change_today) * 100 : null,
+        lastdayPrice: num(p.lastday_price),
       })),
       orders: (orders || []).map(o => ({
         id: o.id, symbol: o.symbol, side: o.side, qty: num(o.qty),
