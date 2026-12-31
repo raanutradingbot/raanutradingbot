@@ -191,3 +191,7 @@ main{padding-bottom:150px}
 .sighead{display:flex;align-items:center;gap:10px;margin-top:34px}
 .whytitle{margin:18px 0 6px;font-size:22px}
 .white{color:#fff}
+.indexstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.indexitem small{font-size:11px;white-space:nowrap}
+.indexitem span{font-size:12.5px;white-space:nowrap}
+@media(max-width:560px){.indexstrip{grid-template-columns:repeat(2,1fr)}}
