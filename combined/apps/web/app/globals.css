@@ -195,3 +195,4 @@ main{padding-bottom:150px}
 .indexitem small{font-size:11px;white-space:nowrap}
 .indexitem span{font-size:12.5px;white-space:nowrap}
 @media(max-width:560px){.indexstrip{grid-template-columns:repeat(2,1fr)}}
+.indexasof{font-size:11px;margin:2px 0 0}

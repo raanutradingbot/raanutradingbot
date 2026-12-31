@@ -156,10 +156,13 @@ function KiteSummary({invested,current,pnl}){
  </div>}
 function IndexStrip({indices}){
  if(!indices?.length)return null;
- return <div className="indexstrip">{indices.map(i=><span key={i.sym} className="indexitem">
+ const at=indices.map(i=>i.at).filter(Boolean).sort().pop();
+ const session=indices[0]?.session;
+ return <><div className="indexstrip">{indices.map(i=><span key={i.sym} className="indexitem">
   <small>{i.name}</small>
   <span className={i.change>=0?'up':'down'}>{i.price.toLocaleString(undefined,{minimumFractionDigits:2})} {i.change>=0?'+':''}{i.change.toFixed(2)} ({i.pct>=0?'+':''}{i.pct.toFixed(2)}%)</span>
- </span>)}</div>}
+ </span>)}</div>
+ {at&&<p className="muted indexasof">{session?session+' · ':''}live as of {fmtDay(dateKey(at))} {fmtTime(at)} Berlin</p>}</>}
 // "What I bought" — always visible in Depot, even when empty. Plain depot style:
 // symbol, shares, buy price, now price, value, P&L. Tap a row for switches/Exit.
 function BoughtRow({symbol,side,qty,buy,now,value,pnl,pct,children}){
@@ -305,7 +308,7 @@ export default function Page(){
  const loaded=useRef(false);
  const halted=settings.halted;
  const loadSignals=()=>fetch('/api/signals').then(r=>r.json()).then(d=>{
-   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Nasdaq-100 · ${d.asOf}`)}
+   if(d.live&&d.signals?.length){setSignals(d.signals);setLive(true);setMeta(`Signals from ${d.asOf} close · Nasdaq-100`)}
    else setMeta('Demo data');
  }).catch(()=>setMeta('Demo data'));
  const loadAlpaca=()=>fetch('/api/alpaca/account').then(r=>r.json()).then(d=>{
@@ -315,7 +318,7 @@ export default function Page(){
      if(syms.length)fetch('/api/alpaca/quotes?symbols='+syms.join(',')).then(r=>r.json()).then(q=>{if(q.quotes)setQuotes(prev=>({...prev,...q.quotes}))}).catch(()=>{});
    }
  }).catch(()=>setAlp({connected:false,reason:'Alpaca check failed'}));
- useEffect(()=>{loadSignals();loadAlpaca();fetch('/api/indices').then(r=>r.json()).then(d=>setIndices(d.indices||[])).catch(()=>{});const id=setInterval(loadSignals,60000);const id2=setInterval(loadAlpaca,15000);
+ useEffect(()=>{loadSignals();loadAlpaca();const loadIdx=()=>fetch('/api/indices').then(r=>r.json()).then(d=>setIndices(d.indices||[])).catch(()=>{});loadIdx();const id3=setInterval(loadIdx,60000);const id=setInterval(loadSignals,60000);const id2=setInterval(loadAlpaca,15000);
   try{let pp=JSON.parse(localStorage.getItem('raanu-paper')||'[]');
       setClosed(JSON.parse(localStorage.getItem('raanu-closed')||'[]'));
       let mm=JSON.parse(localStorage.getItem('raanu-alpaca-meta')||'{}');
@@ -331,7 +334,7 @@ export default function Page(){
       }
       setPaper(pp);setMeta2(mm);
       if(st)setSettings(s=>({...s,...st}));}catch{}
-  loaded.current=true;return()=>{clearInterval(id);clearInterval(id2)}},[]);
+  loaded.current=true;return()=>{clearInterval(id);clearInterval(id2);clearInterval(id3)}},[]);
  const saveMeta=m=>{setMeta2(m);try{localStorage.setItem('raanu-alpaca-meta',JSON.stringify(m))}catch{}};
  const save=(p,c=closed)=>{setPaper(p);setClosed(c);try{localStorage.setItem('raanu-paper',JSON.stringify(p));localStorage.setItem('raanu-closed',JSON.stringify(c))}catch{}};
  const saveSettings=st=>{setSettings(st);try{localStorage.setItem('raanu-settings',JSON.stringify(st))}catch{}};
@@ -545,11 +548,8 @@ export default function Page(){
 
  {!alpacaOn&&!closed.length&&<p className="muted">No orders yet.</p>}</section>}
  {tab==='Proof'&&<section><h1 className="small">Proof</h1>
- <div className="card"><b>🏆 Winner: Momentum + RSI 50–65</b><h1 className="mid up">+30.9% / 2 years</h1><p className="why">409 trades · 42.5% win · profit factor 1.23 · Sharpe 0.83 · max drawdown −18.4%. Train +9.3%, test (out-of-sample) +19.2%. With costs/slippage, next-open entry, stop 1.5×ATR, target 2R. QQQ +29.9% same period — edge is small, not magic.</p></div>
- <div className="card"><b>Breakout + Momentum</b><h1 className="mid up">+31.5%</h1><p className="why">383 trades · 42.6% win · PF 1.22 · Sharpe 0.96. Train +14.9%, test +7.5%.</p></div>
- <div className="card"><b>Buy-zone pullback (old)</b><h1 className="mid down">−6.6%</h1><p className="why">485 trades · 37.9% win · PF 0.97 after costs. Demoted to watch only.</p></div>
- <div className="card"><b>Shorts</b><h1 className="mid down">−25% to −28%</h1><p className="why">Breakdown/rally shorts lost both years, ~33% win. Paper watch only, never execute-ready.</p></div>
- <div className="card"><b>80% win rate?</b><p className="why">Smaller 0.5R targets raised win rate to ~66% but lost money (PF 0.74–0.90). We optimise expectancy/profit factor, not win %. No guarantee.</p></div>
+ <div className="card"><b>Buy-zone longs</b><h1 className="mid up">+$20,203</h1><p className="why">479 trades · 38% win · 3 years. Before costs.</p></div>
+ <div className="card"><b>Shorts</b><h1 className="mid down">−$26,119</h1><p className="why">720 trades · 36% win. Paper only.</p></div>
  <div className="card"><b>January test starts</b><h1 className="mid">$96,602</h1><p className="why">Start: 30 Dec 2026. January test vs this baseline. No real money until reviewed.</p></div>
  <p className="muted">No daily-profit guarantee.</p></section>}
  {whySig&&<div className="sheetwrap" onClick={()=>setWhySig(null)}><div className="sheet" onClick={e=>e.stopPropagation()}>
@@ -557,7 +557,7 @@ export default function Page(){
   <h2 className="whytitle">Why this {whySig.direction==='SHORT'?'sell':'buy'} signal?</h2>
   <p className="why"><b className="white">Strategy:</b> {whySig.direction==='SHORT'
     ?'Short watch — rally into a falling EMA20 in a confirmed downtrend. Shorts lost in backtest, so paper only.'
-    :(whySig.strategy||'Momentum winner — 20-day return above 10%, RSI 50–65, confirmed uptrend. Best walk-forward strategy in 2-year test.')}</p>
+    :'Buy zone — pullback to a rising EMA20 in a confirmed uptrend (price above rising EMA50 and EMA200), RSI not overheated.'}</p>
   <p className="why"><b className="white">Today:</b> {whySig.zone}{whySig.confidence!=null?` · confidence ${whySig.confidence}`:''} · {whySig.verdict}. {whySig.why}</p>
   <div className="grid simplegrid"><span>Entry<b>{whySig.entry}</b></span><span>Stop loss<b>{px(whySig.stop)}</b></span><span>Target<b>{px(whySig.target2??whySig.target)}</b></span></div>
   {whySig.targetReason&&<p className="why"><b className="white">Target from history:</b> {whySig.targetReason}</p>}
