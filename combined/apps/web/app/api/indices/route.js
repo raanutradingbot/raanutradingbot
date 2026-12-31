@@ -1,39 +1,37 @@
-import { alpaca, alpacaConfig } from '../../lib/alpaca';
 export const dynamic = 'force-dynamic';
-// Top bar: NASDAQ, S&P 500, Crude Oil (WTI), VIX — real index/future
-// values from Yahoo chart meta; Alpaca QQQ/SPY fallback for the first two.
-const ITEMS = [
-  ['^IXIC', 'NASDAQ'],
-  ['^GSPC', 'S&P 500'],
-  ['CL=F', 'CRUDE OIL'],
-  ['^VIX', 'VIX'],
-];
-async function yahoo(sym, name) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`;
-  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, next: { revalidate: 60 } });
+// Top bar live quotes. Cash indices (^IXIC/^GSPC) only trade 9:30-16:00 ET;
+// outside that, Nasdaq/S&P futures (NQ=F/ES=F) trade nearly 24h, so we show
+// futures labelled FUT with the session. Crude = WTI future, VIX = spot index.
+// Every item carries its real quote timestamp — never a stale close date.
+function sessionET(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(now);
+  const get = t => parts.find(p => p.type === t)?.value;
+  const day = get('weekday'), mins = Number(get('hour')) * 60 + Number(get('minute'));
+  if (day === 'Sat' || day === 'Sun') return 'Overnight';
+  if (mins >= 570 && mins < 960) return 'Regular';
+  if (mins >= 240 && mins < 570) return 'Premarket';
+  if (mins >= 960 && mins < 1200) return 'After-hours';
+  return 'Overnight';
+}
+async function yahoo(sym, name, session) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=5m&includePrePost=true`;
+  const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
   if (!res.ok) return null;
-  const d = await res.json();
-  const meta = d?.chart?.result?.[0]?.meta;
+  const meta = (await res.json())?.chart?.result?.[0]?.meta;
   const price = meta?.regularMarketPrice;
-  const pct = meta?.regularMarketChangePercent;
-  if (!price || pct == null) return null;
-  const prev = price / (1 + pct / 100);
-  return { sym, name, price, change: price - prev, pct };
+  const prev = meta?.previousClose ?? meta?.chartPreviousClose;
+  if (!price || !prev) return null;
+  return {
+    sym, name, price, change: price - prev, pct: (price - prev) / prev * 100,
+    session, at: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null,
+  };
 }
 export async function GET() {
-  let indices = (await Promise.all(ITEMS.map(([s, n]) => yahoo(s, n).catch(() => null)))).filter(Boolean);
-  if (indices.length < 2 && alpacaConfig().ok) {
-    try {
-      const d = await alpaca('/v2/stocks/snapshots?symbols=QQQ,SPY&feed=iex', { data: true });
-      const snaps = d?.snapshots || d || {};
-      const mk = (sym, name) => {
-        const s = snaps[sym]; if (!s) return null;
-        const price = s.latestTrade?.p ?? s.dailyBar?.c ?? null;
-        const prev = s.prevDailyBar?.c ?? null;
-        return price && prev ? { sym, name, price, change: price - prev, pct: (price - prev) / prev * 100 } : null;
-      };
-      indices = [mk('QQQ', 'NASDAQ'), mk('SPY', 'S&P 500')].filter(Boolean);
-    } catch {}
-  }
-  return Response.json({ connected: indices.length > 0, indices, asOf: new Date().toISOString() });
+  const session = sessionET();
+  const regular = session === 'Regular';
+  const items = regular
+    ? [['^IXIC', 'NASDAQ'], ['^GSPC', 'S&P 500'], ['CL=F', 'CRUDE OIL'], ['^VIX', 'VIX']]
+    : [['NQ=F', 'NASDAQ FUT'], ['ES=F', 'S&P FUT'], ['CL=F', 'CRUDE OIL'], ['^VIX', 'VIX']];
+  const indices = (await Promise.all(items.map(([s, n]) => yahoo(s, n, session).catch(() => null)))).filter(Boolean);
+  return Response.json({ connected: indices.length > 0, indices, session, asOf: new Date().toISOString() });
 }
