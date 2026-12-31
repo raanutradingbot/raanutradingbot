@@ -5,7 +5,7 @@ const DEMO=[
  {t:'MSFT',p:512.30,zone:'APPROACHING',cls:'a',entry:'495–505',stop:478,target:545,verdict:'+48 Bullish',why:'Wait — 2.1% above zone',riskPerShare:22,direction:'LONG',target1:522,target2:545,rr:'1 : 2',invalidation:'daily close below EMA50'},
  {t:'TSLA',p:248.60,zone:'SHORT WATCH',cls:'r',entry:'246–251',stop:261,target:228,target1:238,target2:228,rr:'1 : 2',invalidation:'daily close above EMA50',direction:'SHORT',verdict:'-41 Bearish',why:'Short watch — backtest loses, paper only',riskPerShare:10},
 ];
-const TABS=[['Home','⌂'],['Watchlist','☰'],['Portfolio','▦'],['Orders','▤'],['Proof','◈']];
+const TABS=[['Home','⌂'],['Watchlist','☰'],['Orders','▤'],['Proof','◈']];
 const usd2=x=>'$'+Number(x).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=x=>(x<0?'−$':'+$')+Math.abs(Math.round(x)).toLocaleString();
 const px=x=>'$'+Number(x).toFixed(2);
@@ -294,7 +294,7 @@ function EquityBreakdown({alp,alpUnrealized}){
   {s.bookedToday!=null&&<p className="why">Booked today: <b className={s.bookedToday>=0?'up':'down'}>{money(s.bookedToday)}</b>{s.sellsToday?` from ${s.sellsToday} sell${s.sellsToday===1?'':'s'} (${'$'+Math.round(s.proceedsToday||0).toLocaleString()} proceeds into cash)`:''}. Selling moves profit from Open to Booked — it is already counted in equity, not added on top.</p>}</>}
  </div>}
 export default function Page(){
- const[tab,setTab]=useState('Portfolio');const[holdTab,setHoldTab]=useState('Holdings');const[indices,setIndices]=useState([]);const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
+ const[tab,setTab]=useState('Home');const[indices,setIndices]=useState([]);const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
  const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('Loading…');
  const[paper,setPaper]=useState([]);const[closed,setClosed]=useState([]);
  const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:true,halted:false,risk:500});
@@ -427,7 +427,7 @@ export default function Page(){
        const d=await r.json();
        if(!d.ok){say(`Alpaca rejected: ${d.error}`);return}
        saveMeta({...meta2,[s.t]:{stop:s.stop,initialStop:s.stop,target:s.target2??s.target,target1:s.target1,stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,direction:s.direction||'LONG',entry:s.p,highWater:s.p,trailDist:riskPerShare}});
-       setConfirm(null);setTab('Portfolio');say(`Alpaca paper order ${d.order.status}: ${s.direction||'LONG'} ${s.t} × ${qty}${stopLoss?' · stop '+px(s.stop):''}${target?' · target '+px(s.target2??s.target):''}`);
+       setConfirm(null);setTab('Home');say(`Alpaca paper order ${d.order.status}: ${s.direction||'LONG'} ${s.t} × ${qty}${stopLoss?' · stop '+px(s.stop):''}${target?' · target '+px(s.target2??s.target):''}`);
        setTimeout(loadAlpaca,1500);return;
      }catch(e){say('Alpaca order failed — not executed');return}
    }
@@ -435,7 +435,7 @@ export default function Page(){
      target:s.target2??s.target,target1:s.target1,riskPerShare,riskDollars:Math.round(qty*riskPerShare),
      stopLossOn:stopLoss,targetOn:target,trailingOn:trailing,
      date:new Date().toISOString().slice(0,10),simulated:true};
-   save([pos,...paper]);setConfirm(null);setTab('Portfolio');
+   save([pos,...paper]);setConfirm(null);setTab('Home');
    say(`Executed ${pos.direction} ${pos.t} × ${qty} @ ${px(s.p)} — simulated (Alpaca not connected)`)};
  const exitAlpaca=async p=>{
    say(`Exiting ${p.symbol} on Alpaca paper…`);
@@ -459,10 +459,6 @@ export default function Page(){
  const list=signals.filter(s=>(s.direction||'LONG')===dir&&s.executeReady); // Watchlist: confident signals only, never the full list
  const pendingOrders=(alpacaOn?(alp.orders||[]):[]).filter(o=>['accepted','held','new','pending_new','partially_filled'].includes(o.status)&&!(o.filledQty>0));
  const ready=signals.filter(s=>s.executeReady);
- const buySignals=signals.filter(s=>(s.direction||'LONG')==='LONG'&&(s.executeReady||s.zone==='IN ZONE'))
-   .sort((a,b)=>(b.executeReady-a.executeReady)||((b.confidence||0)-(a.confidence||0))).slice(0,5);
- const sellSignals=signals.filter(s=>s.direction==='SHORT'&&(s.executeReady||s.zone==='SHORT WATCH'))
-   .sort((a,b)=>(b.executeReady-a.executeReady)||((b.confidence||0)-(a.confidence||0))).slice(0,5);
  const inZone=signals.filter(s=>s.zone==='IN ZONE'),approaching=signals.filter(s=>s.zone==='APPROACHING'),shorts=signals.filter(s=>s.zone==='SHORT WATCH');
  const analyse=s=>{setSel(s);setTab('Analyse')};
  const found=signals.find(s=>s.t===q.trim().toUpperCase())||sel||inZone[0]||signals[0];
@@ -471,18 +467,20 @@ export default function Page(){
  return <main>
  <header><img className="logo" src="/icons/mark.png" alt="Raanu" width="40" height="40"/><b>Raanu Trading</b><span className="demo">{alpacaOn?'PAPER':live?'LIVE':'DEMO'}</span>
  <KillPill halted={halted} onToggle={()=>saveSettings({...settings,halted:!halted})}/></header>
- {(tab==='Portfolio'||tab==='Home')&&<IndexStrip indices={indices}/>}
- <p className="muted metaspan">{meta}{halted?' · Trading halted':''}</p>
+ {tab==='Home'&&<IndexStrip indices={indices}/>}
+ {tab!=='Home'&&<p className="muted metaspan">{meta}{halted?' · Trading halted':''}</p>}
  {toast&&<div className="toast">{toast}</div>}
  {tab==='Home'&&<section>
- <p className="label">Paper money</p><h1>${Math.round(equity).toLocaleString()}</h1>
+ <p className="label">Paper capital</p><h1>${Math.round(equity).toLocaleString()}</h1>
  {alpacaOn
   ?<p className={alp.account.dayPnl>=0?'up bigline':'down bigline'}>{money(alp.account.dayPnl)} today</p>
   :<p className={equity>=100000?'up bigline':'down bigline'}>{money(equity-100000)} total</p>}
- <button className="ghost big" onClick={()=>setTab('Portfolio')}>Open Portfolio — {alpPositions.length+paper.length} holdings</button>
- <h2>Ready to trade</h2>
- {ready.length?ready.slice(0,5).map(s=><Card key={'h'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
-  :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
+ {alpacaOn&&<p className="muted">Cash ${Math.round(alp.account.cash).toLocaleString()}</p>}
+ <h2>Holdings <span className="countpill">{alpPositions.length+paper.length}</span></h2>
+ <MyOpenTrades alpPositions={alpPositions} meta2={meta2} quotes={quotes} paper={paper} priceOf={priceOf} pnlOf={pnlOf}
+   onToggleProtection={toggleProtection} onExitAlpaca={exitAlpaca}
+   onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}
+   onPatch={patchPos} onExitSim={exitTrade}/>
  </section>}
  {tab==='Watchlist'&&<section><h1 className="small">Watchlist</h1>
 <div className="pills">{['LONG','SHORT'].map(x=><button key={x} className={dir===x?'pill on':'pill'} onClick={()=>setDir(x)}>Confident {x} ({signals.filter(s=>(s.direction||'LONG')===x&&s.executeReady).length})</button>)}</div>
@@ -494,50 +492,14 @@ export default function Page(){
  <div className="chart"><div className="zoneband">Buy zone {found.entry} · price {px(found.p)}</div><svg viewBox="0 0 300 90"><polyline points={pts} fill="none" stroke="#00C805" strokeWidth="3"/></svg></div>
  <div className="grid simplegrid"><span>Entry<b>{found.entry}</b></span><span>Stop<b>{px(found.stop)}</b></span><span>Target<b>{px(found.target2??found.target)}</b></span></div><p className="why">{found.why}</p>
  <button className={found.direction==='SHORT'?'execute short':'execute'} disabled={halted} onClick={()=>openConfirm(found)}>Execute {found.direction||'LONG'}</button></div></section>}
- {tab==='Portfolio'&&<section>
- <div className="holdtabs">
-  <button className={holdTab==='Holdings'?'holdtab on':'holdtab'} onClick={()=>setHoldTab('Holdings')}>Holdings <span className="holdcount">{alpPositions.length+paper.length}</span></button>
-  <button className={holdTab==='Positions'?'holdtab on':'holdtab'} onClick={()=>setHoldTab('Positions')}>Positions <span className="holdcount">{pendingOrders.length}</span></button>
- </div>
- {holdTab==='Positions'&&<div className="kitelist">{pendingOrders.length?pendingOrders.map(o=><div className="kiterow plain" key={o.id}>
+ {tab==='Orders'&&<section><h1 className="small">Orders</h1>
+ <h2>Pending orders <span className="countpill">{pendingOrders.length}</span></h2>
+ <div className="kitelist">{pendingOrders.length?pendingOrders.map(o=><div className="kiterow plain" key={o.id}>
    <div className="kitemid"><b>{o.symbol}</b><span className={o.side==='buy'?'up':'down'}>{o.side.toUpperCase()} {o.qty}</span></div>
    <div className="kitebot"><span>{o.type}{o.stopPrice?` · stop ${px(o.stopPrice)}`:''}{o.limitPrice?` · limit ${px(o.limitPrice)}`:''}</span><span className="muted">{o.status} · fills at market open</span></div>
-  </div>):<p className="muted boughtempty">No pending orders. Executed orders waiting for market open will show here.</p>}</div>}
- {holdTab==='Holdings'&&<>
- {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
- <MyOpenTrades alpPositions={alpPositions} meta2={meta2} quotes={quotes} paper={paper} priceOf={priceOf} pnlOf={pnlOf}
-   onToggleProtection={toggleProtection} onExitAlpaca={exitAlpaca}
-   onTrailing={(pos,m,v)=>saveMeta({...meta2,[pos.symbol]:{...m,trailingOn:v,stopLossOn:v?true:m.stopLossOn}})}
-   onPatch={patchPos} onExitSim={exitTrade}/>
- <h2 className="sighead up">Buy signals <span className="countpill">{buySignals.length}</span></h2>
- {buySignals.length?buySignals.map(s=><Card key={'b'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
-  :<p className="muted">No buy signal now. Telegram will alert you when one is ready.</p>}
- <h2 className="sighead down">Sell signals <span className="countpill">{sellSignals.length}</span></h2>
- <p className="muted boughtsub">Short / sell setups — paper only. To sell a holding, tap it above and press Exit.</p>
- {sellSignals.length?sellSignals.map(s=><Card key={'s'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
-  :<p className="muted">No sell signal now.</p>}
+  </div>):<p className="muted boughtempty">No pending orders. Executed orders waiting for market open will show here.</p>}</div>
  <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed} quotes={quotes} priceOf={priceOf}/>
- </>}
- {!alpacaOn&&<> <h2>Ready to trade</h2>
- {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
-  :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
- <button className="ghost big" onClick={()=>setTab('Watchlist')}>See all signals</button>
-</>}
- {alpacaOn&&<>
- <h2>Ready to trade</h2>
- {ready.length?ready.slice(0,8).map(s=><Card key={'r'+s.t} s={s} onExecute={openConfirm} onAnalyse={analyse} onWhy={setWhySig} halted={halted}/>)
-  :<p className="muted">Nothing ready now. Telegram will alert you.</p>}
- <button className="ghost big" onClick={()=>setTab('Watchlist')}>See all signals</button>
- </>}
- <details className="card simple"><summary><b>Settings</b></summary>
-  <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
-  <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
-  <Switch label="Trailing stop (new trades)" sub="ON by default for every trade — stop follows price to book profit" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
-  <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
-  {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
- </details>
- <details className="card simple"><summary><b>Risk limits</b></summary><p className="why">Risk $250 / $500 / $1,000 per trade. Stop + trailing ON by default.</p></details></section>}
- {tab==='Orders'&&<section><h1 className="small">Orders</h1> {(alp.orders||[]).length>0&&<><h2>Executions</h2>
+ {(alp?.orders||[]).length>0&&<><h2>Executions</h2>
  {<GroupedByMonthDate groups={groupByDate(alp.orders,o=>o.filledAt||o.submittedAt||o.createdAt,()=>null).map(g=>({...g,pnl:alp.dailyPnl?.[g.key]??0,hasPnl:alp.dailyPnl?.[g.key]!=null}))} noun="order" pnlLabel="Alpaca account day P&L" prefix="ord" renderItems={g=><>
     {g.items.map(o=><div className="listrow" key={o.id}><b>{o.symbol}</b><span>{o.side} {o.qty} {o.type}{o.filledAvg?` @ ${px(o.filledAvg)}`:''}{o.filledAt||o.submittedAt?` · ${fmtTime(o.filledAt||o.submittedAt)}`:''}</span><span className="muted">{o.status}</span></div>)}
    </>}/>}</>}
@@ -549,6 +511,15 @@ export default function Page(){
 
  {!alpacaOn&&!closed.length&&<p className="muted">No orders yet.</p>}</section>}
  {tab==='Proof'&&<section><h1 className="small">Proof</h1>
+ {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
+ <details className="card simple"><summary><b>Settings</b></summary>
+  <Switch label="Stop loss (all trades)" sub="Auto-exit when price hits stop" on={settings.stopLoss} onChange={v=>saveSettings({...settings,stopLoss:v})}/>
+  <Switch label="Target (all trades)" sub="Auto-exit when price hits Target 2" on={settings.target} onChange={v=>saveSettings({...settings,target:v})}/>
+  <Switch label="Trailing stop (new trades)" sub="ON by default for every trade — stop follows price to book profit" on={settings.trailing} onChange={v=>saveSettings({...settings,trailing:v})}/>
+  <Switch danger label="Kill switch" sub={halted?'ON — new trades stopped, exits still work':'OFF — tap to stop all new trades'} on={halted} onChange={v=>saveSettings({...settings,halted:v})}/>
+  {paper.length>0&&<button className="exitall" onClick={closeAll}>Exit ALL trades ({paper.length})</button>}
+ </details>
+ <details className="card simple"><summary><b>Risk limits</b></summary><p className="why">Risk $250 / $500 / $1,000 per trade. Stop + trailing ON by default.</p></details>
  <div className="card"><b>🧠 Continuous learning — weekly re-test</b>
  {learn?<>
   <p className="why">Last run {learn.asOf} · {learn.tickers} Nasdaq-100 stocks · {learn.period.start} → {learn.period.end} (train 1y / test 1y out-of-sample) · QQQ buy-hold {learn.qqqBuyHoldPct>0?'+':''}{learn.qqqBuyHoldPct}%</p>
@@ -607,9 +578,9 @@ export default function Page(){
   <button className={confirm.s.direction==='SHORT'?'execute short big':'execute big'} onClick={execute}>Execute {confirm.s.direction} {confirm.s.t}</button>
   <button className="ghost big" onClick={()=>setConfirm(null)}>Cancel</button>
  </div></div>}
- {tab==='Portfolio'&&<div className="daypnlbar"><span>Day's P&amp;L</span>
+ {tab==='Home'&&<div className="daypnlbar"><span>Day's P&amp;L</span>
   <b className={(alpacaOn?alp.account.dayPnl:equity-equityBase)>=0?'up':'down'}>
    {money(alpacaOn?alp.account.dayPnl:equity-equityBase)} &nbsp;{equityBase?(((alpacaOn?alp.account.dayPnl:equity-equityBase)/equityBase*100).toFixed(2)):0} %</b></div>}
  <nav>{TABS.map(([t,icon])=><button key={t} className={tab===t?'on':''} onClick={()=>setTab(t)}>
-  <span className="navicon">{icon}</span>{t}{t==='Portfolio'&&(paper.length+alpPositions.length)?` (${paper.length+alpPositions.length})`:''}</button>)}</nav>
+  <span className="navicon">{icon}</span>{t}{t==='Home'&&(paper.length+alpPositions.length)?` (${paper.length+alpPositions.length})`:''}</button>)}</nav>
  </main>}
