@@ -5,7 +5,7 @@ const DEMO=[
  {t:'MSFT',p:512.30,zone:'APPROACHING',cls:'a',entry:'495–505',stop:478,target:545,verdict:'+48 Bullish',why:'Wait — 2.1% above zone',riskPerShare:22,direction:'LONG',target1:522,target2:545,rr:'1 : 2',invalidation:'daily close below EMA50'},
  {t:'TSLA',p:248.60,zone:'SHORT WATCH',cls:'r',entry:'246–251',stop:261,target:228,target1:238,target2:228,rr:'1 : 2',invalidation:'daily close above EMA50',direction:'SHORT',verdict:'-41 Bearish',why:'Short watch — backtest loses, paper only',riskPerShare:10},
 ];
-const TABS=[['Home','⌂'],['Watchlist','☰'],['Orders','▤'],['Proof','◈']];
+const TABS=[['Home','⌂'],['Watchlist','☰'],['Orders','▤'],['Recent buys','◷'],['Proof','◈']];
 const usd2=x=>'$'+Number(x).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const money=x=>(x<0?'−$':'+$')+Math.abs(Math.round(x)).toLocaleString();
 const px=x=>'$'+Number(x).toFixed(2);
@@ -294,7 +294,7 @@ function EquityBreakdown({alp,alpUnrealized}){
   {s.bookedToday!=null&&<p className="why">Booked today: <b className={s.bookedToday>=0?'up':'down'}>{money(s.bookedToday)}</b>{s.sellsToday?` from ${s.sellsToday} sell${s.sellsToday===1?'':'s'} (${'$'+Math.round(s.proceedsToday||0).toLocaleString()} proceeds into cash)`:''}. Selling moves profit from Open to Booked — it is already counted in equity, not added on top.</p>}</>}
  </div>}
 export default function Page(){
- const[tab,setTab]=useState('Home');const[indices,setIndices]=useState([]);const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
+ const[tab,setTab]=useState('Home');const[ordersView,setOrdersView]=useState('Orders');const[indices,setIndices]=useState([]);const[f,setF]=useState('All');const[dir,setDir]=useState('LONG');
  const[signals,setSignals]=useState(DEMO);const[live,setLive]=useState(false);const[meta,setMeta]=useState('Loading…');
  const[paper,setPaper]=useState([]);const[closed,setClosed]=useState([]);
  const[settings,setSettings]=useState({stopLoss:true,target:true,trailing:true,halted:false,risk:500});
@@ -498,7 +498,6 @@ export default function Page(){
    <div className="kitemid"><b>{o.symbol}</b><span className={o.side==='buy'?'up':'down'}>{o.side.toUpperCase()} {o.qty}</span></div>
    <div className="kitebot"><span>{o.type}{o.stopPrice?` · stop ${px(o.stopPrice)}`:''}{o.limitPrice?` · limit ${px(o.limitPrice)}`:''}</span><span className="muted">{o.status} · fills at market open</span></div>
   </div>):<p className="muted boughtempty">No pending orders. Executed orders waiting for market open will show here.</p>}</div>
- <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed} quotes={quotes} priceOf={priceOf}/>
  {(alp?.orders||[]).length>0&&<><h2>Executions</h2>
  {<GroupedByMonthDate groups={groupByDate(alp.orders,o=>o.filledAt||o.submittedAt||o.createdAt,()=>null).map(g=>({...g,pnl:alp.dailyPnl?.[g.key]??0,hasPnl:alp.dailyPnl?.[g.key]!=null}))} noun="order" pnlLabel="Alpaca account day P&L" prefix="ord" renderItems={g=><>
     {g.items.map(o=><div className="listrow" key={o.id}><b>{o.symbol}</b><span>{o.side} {o.qty} {o.type}{o.filledAvg?` @ ${px(o.filledAvg)}`:''}{o.filledAt||o.submittedAt?` · ${fmtTime(o.filledAt||o.submittedAt)}`:''}</span><span className="muted">{o.status}</span></div>)}
@@ -510,6 +509,8 @@ export default function Page(){
  </>}/>}</>}
 
  {!alpacaOn&&!closed.length&&<p className="muted">No orders yet.</p>}</section>}
+ {tab==='Recent buys'&&<section><h1 className="small">Recent buys</h1>
+ <RecentBuys orders={alpacaOn?(alp.orders||[]):[]} paper={paper} closed={closed} quotes={quotes} priceOf={priceOf}/></section>}
  {tab==='Proof'&&<section><h1 className="small">Proof</h1>
  {alpacaOn&&<EquityBreakdown alp={alp} alpUnrealized={alpUnrealized}/>}
  <details className="card simple"><summary><b>Settings</b></summary>
