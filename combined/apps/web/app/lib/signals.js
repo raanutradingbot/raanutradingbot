@@ -14,7 +14,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
   const e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),R=rsi(c),A=atr(h,l,c);
   const uptrend=price>e50&&e50>e200&&e20>emaPrev(c,20);
   const downtrend=price<e50&&e50<e200&&e20<emaPrev(c,20);
-  const dist=(price/e20-1)*100;
+  const dist=(price/e20-1)*100;const ret20=c[i]/c[i-20]-1;const hi20b=Math.max(...h.slice(-21,-1));
   let zone='NO ZONE';
   if(uptrend){
     if(dist>=-1&&dist<=1.5&&R>=35&&R<=62)zone='IN ZONE';
@@ -24,7 +24,10 @@ export function analyse(ticker,ts,o,h,l,c,v){
     else zone=R>62?'APPROACHING':'BELOW ZONE';
   } else if(downtrend&&dist>=-4.5&&dist<=1.5&&R>=40&&R<=65) zone='SHORT WATCH';
   const direction=(downtrend||(!uptrend&&price<e200))?'SHORT':'LONG';
-  const lo=e20*0.99,hi=e20*1.015,mid=(lo+hi)/2;
+  const winnerLong=uptrend&&ret20>0.10&&price>e20&&R>=50&&R<=65;
+  const breakoutMom=uptrend&&price>hi20b&&ret20>0.05;
+  if(winnerLong)zone='MOMENTUM';
+  const lo=winnerLong?price*0.995:e20*0.99,hi=winnerLong?price*1.005:e20*1.015,mid=winnerLong?price:(lo+hi)/2;
   // ---- Auto targets from historical pattern (no manual input) ----
   // Pivot swing highs/lows (5-bar fractals, last 150 bars), 60-bar range,
   // ATR projection, Fibonacci extension of the last impulse.
@@ -39,6 +42,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
   // Stop: structure-aware — beyond recent swing, bounded 1–2 ATR from entry.
   let stop=long?Math.min(mid-1.0*A,Math.max(mid-2.0*A,lo20-0.25*A))
                :Math.max(mid+1.0*A,Math.min(mid+2.0*A,hi20+0.25*A));
+  if(winnerLong)stop=mid-1.5*A;
   const risk=Math.abs(mid-stop);
   const resistances=[...new Set(pivH.filter(x=>x>mid+risk*0.6))].sort((a,b)=>a-b);
   const supports=[...new Set(pivL.filter(x=>x<mid-risk*0.6))].sort((a,b)=>b-a);
@@ -46,7 +50,8 @@ export function analyse(ticker,ts,o,h,l,c,v){
   const fib127=long?lo60+range*1.272:hi60-range*1.272;
   const fib161=long?lo60+range*1.618:hi60-range*1.618;
   let target1,target2,targetReason;
-  if(long){
+  if(winnerLong){target1=mid+1.5*A;target2=mid+3*A;targetReason=`Momentum winner: stop 1.5×ATR, target 3×ATR (2R), ATR $${r2(A)}, 20d return ${r2(ret20*100)}%`}
+  if(winnerLong){}else if(long){
     const atrT1=mid+1.5*A,atrT2=mid+3*A;
     target1=resistances[0]&&resistances[0]<atrT1*1.03?resistances[0]:atrT1;
     const cands=[resistances[1],fib127,atrT2].filter(x=>x&&x>target1+risk*0.4&&x<mid+risk*4);
@@ -69,16 +74,17 @@ export function analyse(ticker,ts,o,h,l,c,v){
   const gate=(ok,pts,label)=>{if(ok)confidence+=pts;checks.push((ok?'✓ ':'✗ ')+label);return ok};
   let executeReady=false;
   if(long){
-    const g=[gate(zone==='IN ZONE',30,'in buy zone'),gate(verdict>=40,20,'verdict ≥ +40'),
-      gate(rrNum>=2,20,'R ≥ 1:2'),gate(R>=38&&R<=60,15,'RSI 38–60'),gate(volRatio>=0.8,15,'volume ≥ 0.8× avg')];
+    const g=[gate(winnerLong,30,'momentum winner: 20d >10%, RSI 50-65, uptrend'),gate(verdict>=40,20,'verdict ≥ +40'),
+      gate(rrNum>=2,20,'R ≥ 1:2'),gate(R>=50&&R<=65,15,'RSI 50–65'),gate(volRatio>=0.8,15,'volume ≥ 0.8× avg')];
     executeReady=g.every(Boolean)&&confidence>=85;
   }else{
     const g=[gate(zone==='SHORT WATCH',25,'short watch at falling EMA20'),gate(dist>=-1.5&&dist<=1.5,15,'at EMA20, not fallen away'),
       gate(verdict<=-50,20,'verdict ≤ −50'),gate(rrNum>=2,20,'R ≥ 1:2'),gate(R>=40&&R<=58,10,'RSI 40–58'),gate(volRatio>=0.8,10,'volume ≥ 0.8× avg')];
-    executeReady=g.every(Boolean)&&confidence>=85;
+    executeReady=false; // shorts lost walk-forward, paper watch only
   }
   const why=executeReady?`EXECUTE READY — confident ${direction}, all gates pass`
-    :zone==='IN ZONE'?'In buy zone — pullback to rising EMA20 in uptrend'
+     :zone==='MOMENTUM'?`Momentum winner — 20d +${r2(ret20*100)}%, RSI ${r2(R)}, uptrend`
+    :zone==='IN ZONE'?'In buy zone (watch only — lost after costs in 2y test)'
     :zone==='APPROACHING'?`Wait — ${r2(dist-1.5)}% above zone`
     :zone==='EXTENDED'?'Too extended — wait for pullback'
     :zone==='SHORT WATCH'?'Short watch — rally into falling EMA20, paper only, backtest loses'
@@ -88,7 +94,7 @@ export function analyse(ticker,ts,o,h,l,c,v){
     stop:r2(stop),target:r2(target2),target1:r2(target1),target2:r2(target2),
     rr:`1 : ${r2(rrNum)}`,targetReason,atr:r2(A),swingHigh:r2(hi60),swingLow:r2(lo60),invalidation,
     riskPerShare:r2(risk),ema20:r2(e20),ema50:r2(e50),rsi:r2(R),dist:r2(dist),
-    executeReady,confidence,volRatio:r2(volRatio),readyChecks:checks,
+    executeReady,confidence,strategy:winnerLong?'Momentum+RSI winner':breakoutMom?'Breakout+Momentum':'Buy-zone/short watch',ret20:r2(ret20*100),volRatio:r2(volRatio),readyChecks:checks,
     verdict:`${verdict>0?'+':''}${verdict} ${verdict>20?'Bullish':verdict<-20?'Bearish':'Neutral'}`,
     why,asOf:new Date(ts[i]*1000).toISOString().slice(0,10),
     closes:c.slice(-60).map(r2)};
@@ -116,7 +122,7 @@ export async function scan(){
     const batch=await Promise.allSettled(NDX100.slice(i,i+20).map(fetchTicker));
     for(const b of batch){if(b.status==='fulfilled'&&b.value)out.push(b.value);else failed++}
   }
-  const rank={'IN ZONE':0,'APPROACHING':1,'SHORT WATCH':2,'BELOW ZONE':3,'EXTENDED':4,'NO ZONE':5};
+  const rank={'MOMENTUM':0,'IN ZONE':1,'APPROACHING':2,'SHORT WATCH':3,'BELOW ZONE':4,'EXTENDED':5,'NO ZONE':6};
   out.sort((a,b)=>(b.executeReady-a.executeReady)||rank[a.zone]-rank[b.zone]||b.confidence-a.confidence||Math.abs(a.dist)-Math.abs(b.dist));
   const asOf=out.reduce((m,s)=>s.asOf>m?s.asOf:m,'');
   return {source:'Yahoo Finance daily',asOf,scanned:out.length,failed,signals:out};
