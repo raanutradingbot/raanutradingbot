@@ -146,3 +146,48 @@ nav button{font-size:15px;padding:10px 6px}
 .recentmid small{display:block;color:#888;font-size:12px;margin-top:2px}
 .recentval{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:420px){.boughtgrid b{font-size:13px}.boughtmain b{font-size:17px}}
+
+/* Zerodha Kite-style depot */
+.indexstrip{display:flex;gap:22px;padding:12px 2px 2px;flex-wrap:wrap}
+.indexitem small{display:block;color:#ddd;font-size:13px;letter-spacing:.4px}
+.indexitem span{font-size:14px;font-variant-numeric:tabular-nums}
+.metaspan{font-size:12px;margin:6px 0}
+.holdtabs{display:flex;justify-content:center;gap:44px;padding:10px 0 0}
+.holdtab{background:none;border:0;color:#999;font-size:19px;font-weight:600;padding:8px 2px;border-bottom:2px solid transparent}
+.holdtab.on{color:#3d8bff;border-bottom-color:#3d8bff}
+.holdcount{background:#3d8bff;color:#fff;border-radius:50%;font-size:12px;padding:2px 7px;vertical-align:2px}
+.kitewrap{margin:14px 0}
+.kitesummary{background:#1b1e24;border-radius:8px;padding:18px 20px;margin:12px 0}
+.ksrow{display:flex;justify-content:space-between;color:#aaa;font-size:16px}
+.ksvals{color:#fff;font-size:26px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+.ksdiv{border-top:1px solid #333;margin:16px 0}
+.kspnl{font-size:18px;align-items:center}
+.kspnl>span:last-child{font-size:22px;font-weight:600;display:flex;align-items:center;gap:12px;font-variant-numeric:tabular-nums}
+.kspill{font-size:14px;border-radius:6px;padding:4px 10px;color:#fff}
+.kspill.upbg{background:rgba(0,200,5,.25);color:#00C805}
+.kspill.downbg{background:rgba(255,80,0,.25);color:#FF5000}
+.kitetools{display:flex;align-items:center;gap:12px;padding:8px 0}
+.kitesearch{flex:1;background:#161616;border:0;border-radius:8px;padding:11px 14px;font-size:15px}
+.kitepill{background:#1b1e24;color:#3d8bff;border-radius:8px;padding:10px 16px;font-weight:600;white-space:nowrap}
+.kitelist{border-top:1px solid #222}
+.kiterow{border-bottom:1px solid #1c1c1c;padding:14px 2px}
+.kiterow.plain{padding:14px 2px}
+.kitehit{display:block;width:100%;background:none;border:0;color:#fff;text-align:left;padding:0}
+.kitetop,.kitemid,.kitebot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.kitetop{color:#999;font-size:14px}
+.kitemid{margin:7px 0;font-size:19px}
+.kitemid b:last-child{font-variant-numeric:tabular-nums}
+.kitebot{color:#999;font-size:14px;font-variant-numeric:tabular-nums}
+.kiterow .posdetail{padding:10px 0 2px}
+.daypnlbar{position:fixed;left:0;right:0;bottom:64px;background:#1b1e24;display:flex;justify-content:space-between;padding:13px 20px;font-size:16px;z-index:40;max-width:640px;margin:0 auto}
+.daypnlbar b{font-variant-numeric:tabular-nums}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px}
+.navicon{font-size:20px;line-height:1}
+nav button.on{color:#3d8bff}
+main{padding-bottom:150px}
+@media(max-width:420px){.ksvals{font-size:21px}.kspnl>span:last-child{font-size:18px}.indexstrip{gap:14px}.holdtabs{gap:30px}}
+.cardbtns{display:inline-flex;gap:8px;align-items:center}
+.whybtn{background:none;border:1px solid #3d8bff;color:#3d8bff;border-radius:99px;padding:9px 16px;font-weight:700;font-size:14px}
+.sighead{display:flex;align-items:center;gap:10px;margin-top:34px}
+.whytitle{margin:18px 0 6px;font-size:22px}
+.white{color:#fff}
